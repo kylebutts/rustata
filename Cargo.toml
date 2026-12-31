@@ -7,7 +7,7 @@ members = [
     "crates/rustata-stata-test",
     "crates/rustata-test-features",
 ]
-exclude = ["crates/rustata-app", "crates/rustata-wasm"]
+exclude = ["crates/rustata-app", "crates/rustata-jupyter", "crates/rustata-wasm"]
 resolver = "2"
 
 [workspace.package]

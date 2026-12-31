@@ -8,6 +8,7 @@ It isn't finished. Coverage varies by command and by option, and some do-files s
 
 - **In the browser:** sign in at [rustata.org/play](https://rustata.org/play). The engine runs inside your browser tab, and files you open stay on your computer.
 - **On your computer:** get the desktop app for macOS, Windows or Linux from [rustata.org/downloads](https://rustata.org/downloads). It includes the command-line program, which you can also download on its own for a server.
+- **In Jupyter or Quarto:** [install the Rustata kernel](crates/rustata-jupyter/README.md) to run Stata code in notebooks and Quarto documents.
 - **From source:** see [Build from source](#build-from-source).
 
 **Used to Stata?** [Coming from Stata](docs/coming-from-stata.md) is one page on what carries over, what's different and what to type instead.
