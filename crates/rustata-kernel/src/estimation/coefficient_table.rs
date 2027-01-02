@@ -55,6 +55,8 @@ pub(super) struct Style<'a> {
     pub(super) title: &'a str,
     /// Percentages with two decimals.
     pub(super) percent: bool,
+    /// How to write each estimate in an expression, in place of its error and limits.
+    pub(super) legend: bool,
 }
 
 /// Show the `r(table)` that has just been stored for the results in memory.
@@ -118,8 +120,16 @@ pub(super) fn fit_lines(
         table,
         command,
         depvar: &fit.depvar,
-        titles: titles(fit, member, cmdline, table, level, style),
+        titles: match style.legend {
+            true => vec![format!("{:>11}   Legend", fit.depvar)],
+            false => titles(fit, member, cmdline, table, level, style),
+        },
         percent: style.percent,
+        legend: style.legend,
+        errors: fit
+            .extra_matrices
+            .get("error")
+            .filter(|_| command == "ratio"),
         offsets: [offset.unwrap_or(""), text("offset2")],
         base_outcome: number("ibaseout").or_else(|| number("i_base")),
         variances: (0..k)
@@ -612,6 +622,10 @@ pub(super) struct Printed<'a> {
     /// The titles above the numbers.
     pub(super) titles: Vec<String>,
     pub(super) percent: bool,
+    /// How to write each estimate in an expression, in place of its error and limits.
+    pub(super) legend: bool,
+    /// `e(error)` of `ratio`.
+    pub(super) errors: Option<&'a StataMatrix>,
     /// The offsets of the first two equations.
     pub(super) offsets: [&'a str; 2],
     pub(super) base_outcome: Option<f64>,
@@ -653,7 +667,7 @@ impl Printed<'_> {
     /// The table, with the lines `below` its rows.
     pub(super) fn lines(&self, below: Vec<Line>) -> Vec<String> {
         let narrow = self.is(&MEANS);
-        let body = if narrow { 48 } else { 64 };
+        let body = if narrow && !self.legend { 48 } else { 64 };
         let cells = cells(self.table, narrow, self.percent);
         let pooled = self.empty.is_none();
         let rows = match pooled {
@@ -705,6 +719,20 @@ impl Printed<'_> {
         };
         let ratios = |j: usize| self.table.values[8 * terms.len() + j] == MatrixCell::Finite(1.0);
         let shown = |j: usize| {
+            let error = self.errors.and_then(|errors| errors.values.get(j));
+            let missing = match error {
+                _ if self.legend => {
+                    let (of, name) = &self.table.col_stripes[j];
+                    let colon = if of.is_empty() { "" } else { ":" };
+                    return format!("{:.11}  _b[{of}{colon}{name}]", cells[j]);
+                }
+                Some(MatrixCell::Finite(1.0)) => "0  (no observations)",
+                Some(MatrixCell::Finite(4.0)) => ".  (denominator estimate equals zero)",
+                _ => "",
+            };
+            if !missing.is_empty() {
+                return format!("{:10}{missing}", "");
+            }
             let nothing = self.table.values[j] == MatrixCell::Finite(0.0)
                 && self.variances.get(j) == Some(&0.0);
             let parts = &terms[j].parts;

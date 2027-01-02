@@ -794,6 +794,34 @@ mod tests {
         assert_eq!(same, [false, true, false, false, false, false]);
     }
 
+    /// Several commands from the editor restore what they preserve; what was preserved before is
+    /// still there when the engine starts again from its checkpoint.
+    #[test]
+    fn selections_restore_what_they_preserve() {
+        let mut live = WorkbenchCore::new(None);
+        for (code, rc, rows) in [
+            ("set obs 10\ngenerate x = _n", 0, 10),
+            ("preserve\nkeep if x < 4\nsummarize x", 0, 10),
+            ("preserve\nkeep if x < 4\nsummarize nosuch\nrestore", 111, 10),
+            ("preserve", 0, 10),
+            ("drop in 10", 0, 9),
+            ("preserve\nkeep if x < 4", 0, 9),
+        ] {
+            let params = json!({ "code": code, "selection": true });
+            let made = rpc(&mut live, 1, "session.eval", params);
+            assert_eq!(made["result"]["rc"], rc, "{code}: {made}");
+            assert_eq!(made["result"]["n_obs"], rows, "{code}: {made}");
+        }
+        let state = live.export_checkpoint().unwrap();
+        let mut again = WorkbenchCore::new(None);
+        again
+            .restore_checkpoint(&state, |part| live.export_checkpoint_part(part), None)
+            .unwrap();
+        let params = json!({ "code": "keep if x < 2\nrestore", "selection": true });
+        let made = rpc(&mut again, 2, "session.eval", params);
+        assert_eq!((&made["result"]["rc"], &made["result"]["n_obs"]), (&json!(0), &json!(10)));
+    }
+
     /// Without `float_roundtrip`, `serde_json` reads about one number in ten one bit off.
     #[test]
     fn restored_numbers_are_exact() {

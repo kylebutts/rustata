@@ -156,11 +156,16 @@ fn argument(
         }
         return Some(StataVariable::new(name, column));
     }
-    // The argument has been computed before; its random numbers must not be drawn again.
-    let state = session.rng_state();
-    let values = eval_numeric_exp(session, name, sample);
-    session.set_rng_state(state);
-    let mut values = values.ok()?;
+    let drawn = call.draws.as_ref();
+    let mut values = if let Some(values) = drawn.and_then(|_| call.values.borrow().clone()) {
+        values
+    } else {
+        // The argument has been computed before; its random numbers must not be drawn again.
+        let state = session.rng_state();
+        let values = eval_numeric_exp(session, name, sample);
+        session.set_rng_state(state);
+        values.ok()?
+    };
     for (value, &on) in values.iter_mut().zip(sample) {
         *value = match *value {
             _ if !on => MISSING,

@@ -91,7 +91,7 @@ export type WorkerOutboundMessage =
    * `load`: a file did not arrive. `engine`: they did, but the engine does not start from them.
    * `session`: the engine works and has the files, but it could not load `restoreSession`.
    */
-  | { type: "init_error"; stage: InitStage; message: string }
+  | { type: "init_error"; stage: InitStage; message: string; crashed?: boolean }
   | { type: "event"; payload: unknown }
   | { type: "rpc_result"; callId: number; responseJson: string }
   | { type: "upload_result"; callId: number; path: string }
@@ -109,6 +109,7 @@ export type WorkerOutboundMessage =
     }
   | { type: "import_data_result"; callId: number; resultJson: string }
   | { type: "error"; callId: number; message: string }
+  /** The engine crashed during this call and is gone. */
   | { type: "fatal"; callId: number; message: string };
 
 interface WasmModuleExports {
@@ -120,13 +121,16 @@ const ctx: DedicatedWorkerGlobalScope = self as unknown as DedicatedWorkerGlobal
 
 let workbench: WasmWorkbenchInstance | null = null;
 
-function isFatalWasmTrap(err: unknown): boolean {
-  if (typeof WebAssembly !== "undefined" && err instanceof WebAssembly.RuntimeError) {
-    return true;
-  }
-  const msg = formatError(err);
-  return /unreachable|memory access out of bounds|recursive use of an object|out of memory/i.test(
-    msg,
+/**
+ * Whether the engine is broken for good, as after running out of memory. Its own errors are strings,
+ * and say nothing about it: they can name any file, `out of memory.csv` too.
+ */
+function isCrash(err: unknown): boolean {
+  if (err instanceof WebAssembly.RuntimeError) return true;
+  // A full stack leaves the engine in the middle of a call, and it accepts no other after that.
+  return (
+    err instanceof Error &&
+    /recursive use of an object|call stack|too much recursion/i.test(err.message)
   );
 }
 
@@ -158,7 +162,7 @@ function exportSession(
     transfer.push(...parts.map((part) => part.bytes.buffer));
     return { state, partNames, parts };
   } catch (err) {
-    if (isFatalWasmTrap(err)) throw err;
+    if (isCrash(err)) throw err;
     return undefined;
   }
 }
@@ -238,7 +242,9 @@ ctx.onmessage = async (event: MessageEvent<WorkerInboundMessage>) => {
       workbench = null;
       // The whole file arrived, and this browser cannot run it.
       if (err instanceof WebAssembly.CompileError) stage = "engine";
-      post({ type: "init_error", stage, message: formatError(err) });
+      // An engine that gets no memory to start with is as good as crashed.
+      const crashed = isCrash(err) || err instanceof RangeError;
+      post({ type: "init_error", stage, message: formatError(err), crashed });
     }
     return;
   }
@@ -345,7 +351,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerInboundMessage>) => {
       }
     }
   } catch (err) {
-    if (isFatalWasmTrap(err)) {
+    if (isCrash(err)) {
       workbench = null;
       post({ type: "fatal", callId: msg.callId, message: formatError(err) });
     } else {

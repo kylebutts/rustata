@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "case_id": "units_of_time_can_be_cut_short",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 3,
+      "variables": [
+        {
+          "name": "id",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "t",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [
+        {
+          "target": "_dta",
+          "name": "_TSdelta",
+          "value": "+1.0000000000000X+000"
+        },
+        {
+          "target": "_dta",
+          "name": "_TSitrvl",
+          "value": "1"
+        },
+        {
+          "target": "_dta",
+          "name": "_TStvar",
+          "value": "t"
+        },
+        {
+          "target": "_dta",
+          "name": "tis",
+          "value": "t"
+        }
+      ],
+      "sort_keys": [
+        "t"
+      ],
+      "unordered_tie_keys": null
+    },
+    "stdout": "tsset id t, da | 0 | daily d | %td | 1 | %td\n    gaps imax imin tdelta tmax tmin\ntsset id t, yea | 0 | yearly y | %ty | 1 | %ty\n    gaps imax imin tdelta tmax tmin\ntsset id t, cl | 0 | clocktime c | %tc | 1 | %tc\n    gaps imax imin tdelta tmax tmin\ntsset id t, hal | 0 | halfyearly h | %th | 1 | %th\n    gaps imax imin tdelta tmax tmin\nxtset id t, g | 0 | generic . | %9.0g | 1 | %9.0g\n    gaps imax imin tdelta tmax tmin\ntsset id t, DAILY | 198 |   |  |  | %9.0g\n    \ntsset id t, Delta(2) | 198 |   |  |  | %9.0g\n    \ntsset id t, noq | 0 |  . | %9.0g | 1 | %9.0g\n    gaps imax imin tdelta tmax tmin\ntsset id t, noquery | 0 |  . | %9.0g | 1 | %9.0g\n    tdelta\ntsset id t, noquer | 198 |   |  |  | %9.0g\n    \ntsset id t, no | 198 |   |  |  | %9.0g\n    \ntsset id t id | 103 |   |  |  | %9.0g\n    \ntsset, clear daily | 198 |   |  |  | %9.0g\n    \ntsset, clear delta(1) | 198 |   |  |  | %9.0g\n    \n%d | 0 | generic  | %d | 1 | %d\n    gaps imax imin tdelta tmax tmin\n%-d | 0 | daily d | %-d | 1 | %-d\n    gaps imax imin tdelta tmax tmin\n%dm_d_Y | 0 | monthly m | %dm_d_Y | 1 | %dm_d_Y\n    gaps imax imin tdelta tmax tmin\n%dD_m_Y | 0 |  D | %dD_m_Y | 1 | %dD_m_Y\n    gaps imax imin tdelta tmax tmin\n%td | 0 | daily d | %td | 1 | %td\n    gaps imax imin tdelta tmax tmin\n%tdm_d_Y | 0 | daily d | %tdm_d_Y | 1 | %tdm_d_Y\n    gaps imax imin tdelta tmax tmin\n%-td | 0 |  t | %-td | 1 | %-td\n    gaps imax imin tdelta tmax tmin\n%9.0g | 0 |  . | %9.0g | 1 | %9.0g\n    gaps imax imin tdelta tmax tmin\n%tg | 0 | generic g | %tg | 1 | %tg\n    gaps imax imin tdelta tmax tmin\nno rows | 0 |   |  |  | %9.0g\n    \nno rows, daily | 0 |   |  |  | %td\n    \nno observations\nxtset id t, daily without rows | 0\nno observations\nxtset id t without rows | 0\ntimes 1 2 . | 0 | 1 2 0 | 1 2\ntimes 1 2 .a | 0 | 1 .a 1 | 1 .a\ntimes 1 .a . | 0 | 1 . 1 | 1 .\ntimes .a .b .c | 0 | .a .c 1 | .a .c\ntimes .a . . | 0 | . . 1 | . .\ntimes . . . | 0 | . . 0 | . .\n",
+    "output_files": {},
+    "completed": true
+  }
+}

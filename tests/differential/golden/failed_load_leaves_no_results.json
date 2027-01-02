@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "case_id": "failed_load_leaves_no_results",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 38,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "1"
+            },
+            {
+              "kind": "str",
+              "value": "1 s()"
+            },
+            {
+              "kind": "str",
+              "value": "1 again"
+            },
+            {
+              "kind": "str",
+              "value": "2"
+            },
+            {
+              "kind": "str",
+              "value": "2 s()"
+            },
+            {
+              "kind": "str",
+              "value": "2 again"
+            },
+            {
+              "kind": "str",
+              "value": "3"
+            },
+            {
+              "kind": "str",
+              "value": "3 s()"
+            },
+            {
+              "kind": "str",
+              "value": "3 again"
+            },
+            {
+              "kind": "str",
+              "value": "4"
+            },
+            {
+              "kind": "str",
+              "value": "4 s()"
+            },
+            {
+              "kind": "str",
+              "value": "4 again"
+            },
+            {
+              "kind": "str",
+              "value": "5"
+            },
+            {
+              "kind": "str",
+              "value": "5 s()"
+            },
+            {
+              "kind": "str",
+              "value": "5 again"
+            },
+            {
+              "kind": "str",
+              "value": "6"
+            },
+            {
+              "kind": "str",
+              "value": "6 s()"
+            },
+            {
+              "kind": "str",
+              "value": "6 again"
+            },
+            {
+              "kind": "str",
+              "value": "7"
+            },
+            {
+              "kind": "str",
+              "value": "7 s()"
+            },
+            {
+              "kind": "str",
+              "value": "7 again"
+            },
+            {
+              "kind": "str",
+              "value": "8"
+            },
+            {
+              "kind": "str",
+              "value": "8 s()"
+            },
+            {
+              "kind": "str",
+              "value": "8 again"
+            },
+            {
+              "kind": "str",
+              "value": "9"
+            },
+            {
+              "kind": "str",
+              "value": "9 s()"
+            },
+            {
+              "kind": "str",
+              "value": "9 again"
+            },
+            {
+              "kind": "str",
+              "value": "10"
+            },
+            {
+              "kind": "str",
+              "value": "10 s()"
+            },
+            {
+              "kind": "str",
+              "value": "10 again"
+            },
+            {
+              "kind": "str",
+              "value": "11"
+            },
+            {
+              "kind": "str",
+              "value": "11 s()"
+            },
+            {
+              "kind": "str",
+              "value": "11 again"
+            },
+            {
+              "kind": "str",
+              "value": "12"
+            },
+            {
+              "kind": "str",
+              "value": "12 s()"
+            },
+            {
+              "kind": "str",
+              "value": "12 again"
+            },
+            {
+              "kind": "str",
+              "value": "est use \"nosuch.ster\""
+            },
+            {
+              "kind": "str",
+              "value": "estimate use \"nosuch.ster\""
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "610 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "610 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "111 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "125 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "125 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "125 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "125 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "125 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "125 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60  1 b: 1.95179 n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "kept"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60  1 b: 1.95179 n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "(file made_up.txt not found)\n",
+    "output_files": {},
+    "completed": true
+  }
+}

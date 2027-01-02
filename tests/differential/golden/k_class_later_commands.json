@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "case_id": "k_class_later_commands",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": null,
+    "stdout": "1 rc 0\nliml: LIML estimation\n   2.34102   2.34102         .   102.071  6.85e-23   160.923   42.3689  6.31e-10         .         .\n   16.9195   7.19599   .597261  -407.096         5         3         .   192.723\n   1.60641   .274117   .754185   .326567  .0264794\n  24.4809   5.24768   1.14565   5.63765\n  .098039   .629132\n2 rc 0\nliml: LIML estimation\n   2.34323   2.35185         1   102.624  5.19e-23   162.222   68.9766  1.05e-15         .         .\n   30.9097   7.37677   .608823  -404.304         4         2   68.9766   260.245\n    1.6891   .221078   .773343   .339029  .0041968\n  4.55606  -13.0521\n  1.60641\n",
+    "output_files": {},
+    "completed": true
+  }
+}

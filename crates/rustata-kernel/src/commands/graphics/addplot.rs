@@ -13,14 +13,16 @@
 use super::*;
 
 /// The sub-keys of the metadata that belong to one layer each.
-const LAYER_KEYS: [&str; 7] = [
+const LAYER_KEYS: [&str; 9] = [
     "subpath_starts",
     "area_opts",
     LOOSE_START,
     MARKER_SIZES,
     MARKER_LABELS,
+    MARKER_SYMBOLS,
     UNSCALED,
     OWN_NAMES,
+    USUAL_SLOTS,
 ];
 
 /// Put the layers of `added` among those of `spec`, in the `order` of the new graph: whether each
@@ -174,9 +176,7 @@ fn add_plots(
         axis_formats: (0..=9).filter_map(format_of).collect(),
         ..GraphOptions::default()
     };
-    let slots = spec.layers.iter().filter_map(PlotLayer::palette_slot);
-    let slot = slots.max().map_or(0, |slot| usize::from(slot) + 1);
-    let drawn = gopts.draw_added(session, slot);
+    let drawn = gopts.draw_added(session, next_slot(&spec));
     for (is_given, name) in [
         (gopts.by.is_some(), "by"),
         (gopts.name.is_some(), "name"),
@@ -237,9 +237,9 @@ fn add_plots(
         }
     }
     let has_panels = !spec.panels.is_empty();
-    let has_titles = [&gopts.title, &gopts.subtitle, &gopts.note, &gopts.x_title]
+    let has_titles = [&gopts.title, &gopts.subtitle, &gopts.note, &gopts.caption]
         .into_iter()
-        .chain([&gopts.t_title, &gopts.y_title])
+        .chain([&gopts.x_title, &gopts.t_title, &gopts.y_title])
         .any(Option::is_some)
         || !gopts.right_titles.is_empty();
     let is_partial = !numbers.is_empty() && !(1..=spec.panels.len()).all(|n| numbers.contains(&n));
@@ -247,6 +247,7 @@ fn add_plots(
         && added.y_lines.is_empty()
         && gopts.labels.is_empty()
         && gopts.ranges.is_empty()
+        && gopts.scales.is_empty()
         && gopts.t_ranges.is_empty());
     let legend = &gopts.legend;
     let has_legend = legend.on || legend.order.is_some() || legend.position.is_some();
@@ -328,6 +329,9 @@ fn add_plots(
     let axes = added.metadata.iter().filter(|(key, _)| is_axis(key));
     spec.metadata
         .extend(axes.map(|(key, value)| (key.clone(), value.clone())));
+    for (axis, _) in gopts.scales.keys() {
+        Switches::of(&added, *axis).put(&mut spec, *axis);
+    }
 
     // Black-box Stata 19.5: only `on` brings back a legend that was off, but `kdensity` gets one.
     let is_kdensity = spec

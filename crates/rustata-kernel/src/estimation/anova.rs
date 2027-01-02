@@ -3207,23 +3207,30 @@ pub(crate) fn try_exec_anova_test(
     };
 
     let is_sequential = e.get_macro("sstype") == Some("sequential");
+    // Black-box Stata 19.5: the residual part is that of the fit, whatever a program has stored.
+    let own = |name: &str| match session.active_estimation()?.scalars.get(name) {
+        Some(StataScalar::Float(v)) => Some(*v),
+        _ => None,
+    };
+    let stored = |name: &str| match e.get_scalar(name) {
+        Some(StataScalar::Float(v)) => Some(*v),
+        _ => None,
+    };
+    let fitted = crate::estimation::postest::fitted_df_r(session);
+    let residual = match fitted.zip(own("rss")) {
+        Some((df_r, rss)) => (rss, df_r),
+        None => (
+            stored("rss").unwrap_or(f64::NAN),
+            stored("df_r").unwrap_or(f64::NAN),
+        ),
+    };
     // Fast path: single-term numerator after `partial` ANOVA can read `e(ss_k)` / `e(df_k)`
     // directly without running Goodnight.
     let ((ss_num, df_num), (rss_den, df_den)) = if !is_sequential && num_term_idxs.len() == 1 {
         let (_, ss_n, df_n) = num_term_idxs[0];
         let den = match den_term_info {
             Some((_, ss_d, df_d)) => (ss_d, df_d),
-            None => {
-                let rss = match e.get_scalar("rss") {
-                    Some(StataScalar::Float(v)) => *v,
-                    _ => f64::NAN,
-                };
-                let df_r = match e.get_scalar("df_r") {
-                    Some(StataScalar::Float(v)) => *v,
-                    _ => f64::NAN,
-                };
-                (rss, df_r)
-            }
+            None => residual,
         };
         ((ss_n, df_n), den)
     } else {
@@ -3243,17 +3250,7 @@ pub(crate) fn try_exec_anova_test(
                     (ss_d, df_d)
                 }
             }
-            None => {
-                let rss = match e.get_scalar("rss") {
-                    Some(StataScalar::Float(v)) => *v,
-                    _ => f64::NAN,
-                };
-                let df_r = match e.get_scalar("df_r") {
-                    Some(StataScalar::Float(v)) => *v,
-                    _ => f64::NAN,
-                };
-                (rss, df_r)
-            }
+            None => residual,
         };
         ((ss_n, df_n as f64), den)
     };

@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "case_id": "corrgram_constant_sample",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 26,
+      "variables": [
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 542
+          },
+          "label": null,
+          "display_format": "%542s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "corrgram y if t <= 20, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t <= 20, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . .934531 -.0451303 -.0462226 -.0474588 . . . . | PAC r1, :lag1 :lag2 :lag3 :lag4: .934531 -.0451303 -.0462226 -.0474588"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 1/20, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 1/20, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . .934531 -.0451303 -.0462226 -.0474588 . . . . | PAC r1, :lag1 :lag2 :lag3 :lag4: .934531 -.0451303 -.0462226 -.0474588"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t <= 20 & t != 9, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t <= 20 & t != 9, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . .934531 -.0451303 -.0462226 -.0474588 . . . . | PAC r1, :lag1 :lag2 :lag3 :lag4: .934531 -.0451303 -.0462226 -.0474588"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t <= 21, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: -.002381 -.0047619 -.0071429 -.0095238 4 .9906645 .9996434 .9999747 .9999973 . . . . .0001369 .0007133 .0020824 .0046594 | AC r1, :lag1 :lag2 :lag3 :lag4: -.002381 -.0047619 -.0071429 -.0095238 | P r1, :lag1 :lag2 :lag3 :lag4: .9906645 .9996434 .9999747 .9999973 | Q r1, :lag1 :lag2 :lag3 :lag4: .0001369 .0007133 .0020824 .0046594"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t <= 21, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: -.002381 -.0047619 -.0071429 -.0095238 4 .9906645 .9996434 .9999747 .9999973 .934531 -.0451303 -.0462226 -.0474588 .0001369 .0007133 .0020824 .0046594 | AC r1, :lag1 :lag2 :lag3 :lag4: -.002381 -.0047619 -.0071429 -.0095238 | P r1, :lag1 :lag2 :lag3 :lag4: .9906645 .9996434 .9999747 .9999973 | PAC r1, :lag1 :lag2 :lag3 :lag4: .934531 -.0451303 -.0462226 -.0474588 | Q r1, :lag1 :lag2 :lag3 :lag4: .0001369 .0007133 .0020824 .0046594"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y , lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: .934531 .8676323 .7994043 .7299473 4 0 0 0 0 .9984351 .0017965 .0025988 .003342 37.62115 70.90221 99.91841 124.7835 | AC r1, :lag1 :lag2 :lag3 :lag4: .934531 .8676323 .7994043 .7299473 | P r1, :lag1 :lag2 :lag3 :lag4: 0 0 0 0 | PAC r1, :lag1 :lag2 :lag3 :lag4: .9984351 .0017965 .0025988 .003342 | Q r1, :lag1 :lag2 :lag3 :lag4: 37.62115 70.90221 99.91841 124.7835"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y , lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: .934531 .8676323 .7994043 .7299473 4 0 0 0 0 .934531 -.0451303 -.0462226 -.0474588 37.62115 70.90221 99.91841 124.7835 | AC r1, :lag1 :lag2 :lag3 :lag4: .934531 .8676323 .7994043 .7299473 | P r1, :lag1 :lag2 :lag3 :lag4: 0 0 0 0 | PAC r1, :lag1 :lag2 :lag3 :lag4: .934531 -.0451303 -.0462226 -.0474588 | Q r1, :lag1 :lag2 :lag3 :lag4: 37.62115 70.90221 99.91841 124.7835"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram one in 1/20, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: -.0552632 -.0578947 -.0605263 -.0631579 4 .7902847 .9265116 .9695839 .9858308 -.0555556 -.0625 -.0714286 -.0833333 .0707246 .1526575 .2474758 .3571711 | AC r1, :lag1 :lag2 :lag3 :lag4: -.0552632 -.0578947 -.0605263 -.0631579 | P r1, :lag1 :lag2 :lag3 :lag4: .7902847 .9265116 .9695839 .9858308 | PAC r1, :lag1 :lag2 :lag3 :lag4: -.0555556 -.0625 -.0714286 -.0833333 | Q r1, :lag1 :lag2 :lag3 :lag4: .0707246 .1526575 .2474758 .3571711"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram one in 1/20 if t != 7, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram tiny, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: -.456632 -.1207571 .4795646 -.5164348 4 .0027264 .0081203 .0001642 1.50e-06 -.4609653 -.4182412 .3377797 -.3045793 8.98209 9.62678 20.06922 32.51545 | AC r1, :lag1 :lag2 :lag3 :lag4: -.456632 -.1207571 .4795646 -.5164348 | P r1, :lag1 :lag2 :lag3 :lag4: .0027264 .0081203 .0001642 1.50e-06 | PAC r1, :lag1 :lag2 :lag3 :lag4: -.4609653 -.4182412 .3377797 -.3045793 | Q r1, :lag1 :lag2 :lag3 :lag4: 8.98209 9.62678 20.06922 32.51545"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 3, lags(4) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 3, lags(1) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 3 rc: 2001"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 3/4 rc: 0 | ac1 lags p1 pac1 q1: . 1 . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 3/4, lags(2) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y in 3/4, lags(1) rc: 0 | ac1 lags p1 pac1 q1: . 1 . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t > 99 rc: 2000"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y if t > 99, lags(1) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y , lags(0) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y , lags(-1) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y , lags(40) rc: 498"
+            },
+            {
+              "kind": "str",
+              "value": "gaps if mod(t, 2): 4 0 -.4439051 6.095739 .1921116"
+            },
+            {
+              "kind": "str",
+              "value": "gaps if inlist(mod(t, 4), 1, 2): 4 1 -.5162817 9.026524 .0604399"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

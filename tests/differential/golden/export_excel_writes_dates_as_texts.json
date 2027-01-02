@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "case_id": "export_excel_writes_dates_as_texts",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 4,
+      "variables": [
+        {
+          "name": "day",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%td",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23378.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23379.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".a"
+              }
+            }
+          ]
+        },
+        {
+          "name": "month",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%tm",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 770.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 771.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 772.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            }
+          ]
+        },
+        {
+          "name": "clock",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%tc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2019809473000.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2019809474000.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2019809475000.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2019809476000.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "labelled",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%tdD_m_Y",
+          "value_label_name": "days",
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23378.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23379.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23380.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23381.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "number",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.2f",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.5
+              }
+            }
+          ]
+        },
+        {
+          "name": "left",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%-td",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23378.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23379.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23380.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23381.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "storage_type": {
+            "kind": "str",
+            "width": 2
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "s1"
+            },
+            {
+              "kind": "str",
+              "value": "s2"
+            },
+            {
+              "kind": "str",
+              "value": "s3"
+            },
+            {
+              "kind": "str",
+              "value": "s4"
+            }
+          ]
+        }
+      ],
+      "value_labels": {
+        "days": {
+          "23378": "one",
+          "23379": "two"
+        }
+      },
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "%tdCCYY-NN-DD 0\ndates.xlsx  0 4\n  A str10 %10s <2024-01-03> <2024-01-04> <> <>\n  B str10 %10s <1962-02-09> <1962-02-10> <1962-02-11> <>\n  C str10 %10s < 2.020e+12> < 2.020e+12> < 2.020e+12> < 2.020e+12>\n  D str10 %10s <2024-01-03> <2024-01-04> <2024-01-05> <2024-01-06>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n%td 0\ndates.xlsx  0 4\n  A str9 %9s <03jan2024> <04jan2024> <> <>\n  B str9 %9s <09feb1962> <10feb1962> <11feb1962> <>\n  C str9 %9s < 2.02e+12> < 2.02e+12> < 2.02e+12> < 2.02e+12>\n  D str9 %9s <03jan2024> <04jan2024> <05jan2024> <06jan2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n%tcCCYY-NN-DD_HH:MM 0\ndates.xlsx  0 4\n  A str16 %16s <1960-01-01 00:00> <1960-01-01 00:00> <> <>\n  B str16 %16s <1960-01-01 00:00> <1960-01-01 00:00> <1960-01-01 00:00> <>\n  C str16 %16s <2024-01-02 10:11> <2024-01-02 10:11> <2024-01-02 10:11> <2024-01-02 10:11>\n  D str16 %16s <1960-01-01 00:00> <1960-01-01 00:00> <1960-01-01 00:00> <1960-01-01 00:00>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n%tm 0\ndates.xlsx  0 4\n  A str7 %9s < 3908m3> < 3908m4> <> <>\n  B str7 %9s < 2024m3> < 2024m4> < 2024m5> <>\n  C str7 %9s <2.0e+12> <2.0e+12> <2.0e+12> <2.0e+12>\n  D str7 %9s < 3908m3> < 3908m4> < 3908m5> < 3908m6>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n%-tdDD/NN/YY 0\ndates.xlsx  0 4\n  A str8 %9s <03/01/24> <04/01/24> <> <>\n  B str8 %9s <09/02/62> <10/02/62> <11/02/62> <>\n  C str7 %9s <2.0e+12> <2.0e+12> <2.0e+12> <2.0e+12>\n  D str8 %9s <03/01/24> <04/01/24> <05/01/24> <06/01/24>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n%d 0\ndates.xlsx  0 4\n  A str9 %9s <03jan2024> <04jan2024> <> <>\n  B str9 %9s <09feb1962> <10feb1962> <11feb1962> <>\n  C str9 %9s < 2.02e+12> < 2.02e+12> < 2.02e+12> < 2.02e+12>\n  D str9 %9s <03jan2024> <04jan2024> <05jan2024> <06jan2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n%tdMonth_DD,_CCYY 0\ndates.xlsx  0 4\n  A str18 %18s <  January 03, 2024> <  January 04, 2024> <> <>\n  B str18 %18s < February 09, 1962> < February 10, 1962> < February 11, 1962> <>\n  C str18 %18s <       2.01981e+12> <       2.01981e+12> <       2.01981e+12> <       2.01981e+12>\n  D str18 %18s <  January 03, 2024> <  January 04, 2024> <  January 05, 2024> <  January 06, 2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n 0\ndates.xlsx  0 4\n  A int %tdnn/dd/CCYY <23378> <23379> <.> <.>\n  B int %tdnn/dd/CCYY <23436> <23467> <23497> <.>\n  C double %tcnn/dd/ccYY_hh:MM <2.020e+12> <2.020e+12> <2.020e+12> <2.020e+12>\n  D int %tdnn/dd/CCYY <23378> <23379> <23380> <23381>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\nbad 198\n%9.2f 198\n%tdA 198\nsheet.xlsx  0 4\n  A str10 %10s <03.01.2024> <04.01.2024> <none> <none>\n  B str10 %10s <09.02.1962> <10.02.1962> <11.02.1962> <none>\n  C str10 %10s < 2.020e+12> < 2.020e+12> < 2.020e+12> < 2.020e+12>\n  D str10 %10s <03.01.2024> <04.01.2024> <05.01.2024> <06.01.2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\nsheet.xlsx  0 4\n  A str10 %10s <03.01.2024> <04.01.2024> <none> <none>\n  B str10 %10s <09.02.1962> <day> <2024> <2024>\n  C str10 %10s < 2.020e+12> <number> <1.5> <2.5>\n  D str10 %10s <03.01.2024> <04.01.2024> <05.01.2024> <06.01.2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\nsheet.xls  0 4\n  A str10 %10s <03.01.2024> <04.01.2024> <none> <none>\n  B str10 %10s <09.02.1962> <10.02.1962> <11.02.1962> <none>\n  C str10 %10s < 2.020e+12> < 2.020e+12> < 2.020e+12> < 2.020e+12>\n  D str10 %10s <03.01.2024> <04.01.2024> <05.01.2024> <06.01.2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\nsheet.xls  0 4\n  A str10 %10s <03.01.2024> <04.01.2024> <none> <none>\n  B str10 %10s <09.02.1962> <day> <2024> <2024>\n  C str10 %10s < 2.020e+12> <number> <1.5> <2.5>\n  D str10 %10s <03.01.2024> <04.01.2024> <05.01.2024> <06.01.2024>\n  E double %14.2f <1.5> <2.5> <3.5> <4.5>\n  F int %10.0g <23378> <23379> <23380> <23381>\n  G str2 %9s <s1> <s2> <s3> <s4>\n",
+    "output_files": {},
+    "completed": true
+  }
+}

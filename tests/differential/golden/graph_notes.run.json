@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "case_id": "graph_notes",
+  "reference_engine": "stata-se",
+  "run": {
+    "checkpoints": [
+      {
+        "observed_rc": 0,
+        "scalars": {
+          "scalar(c0)": {
+            "kind": "string",
+            "value": "0"
+          },
+          "scalar(c1)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c10)": {
+            "kind": "string",
+            "value": "0|Caption 1"
+          },
+          "scalar(c11)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c12)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c13)": {
+            "kind": "string",
+            "value": "0|Note 1|Caption 1"
+          },
+          "scalar(c14)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c15)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c16)": {
+            "kind": "string",
+            "value": "0|Note 1|Caption 1"
+          },
+          "scalar(c17)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c18)": {
+            "kind": "string",
+            "value": "0|Caption 1"
+          },
+          "scalar(c19)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c2)": {
+            "kind": "string",
+            "value": "0|Caption 1"
+          },
+          "scalar(c20)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c21)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c22)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c23)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c24)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c25)": {
+            "kind": "string",
+            "value": "0|bandwidth = .5"
+          },
+          "scalar(c26)": {
+            "kind": "string",
+            "value": "0|bandwidth = .5|Caption 1"
+          },
+          "scalar(c3)": {
+            "kind": "string",
+            "value": "0|Note 1|Caption 1"
+          },
+          "scalar(c4)": {
+            "kind": "string",
+            "value": "0|Note 1|Note 2|Caption 1|Caption 2"
+          },
+          "scalar(c5)": {
+            "kind": "string",
+            "value": "0|Note 2"
+          },
+          "scalar(c6)": {
+            "kind": "string",
+            "value": "0"
+          },
+          "scalar(c7)": {
+            "kind": "string",
+            "value": "0"
+          },
+          "scalar(c8)": {
+            "kind": "string",
+            "value": "0|Note 1"
+          },
+          "scalar(c9)": {
+            "kind": "string",
+            "value": "0|Note &amp; &lt;1&gt;"
+          }
+        },
+        "matrices": {},
+        "sample": null,
+        "dataset": null,
+        "stdout": "Number of observations (_N) was 0, now 6.\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c0 = c0 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c1 = c1 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c2 = c2 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c3 = c3 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c4 = c4 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c5 = c5 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c6 = c6 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c7 = c7 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c8 = c8 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c9 = c9 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c10 = c10 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c11 = c11 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c12 = c12 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c13 = c13 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c14 = c14 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c15 = c15 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c16 = c16 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c17 = c17 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c18 = c18 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c19 = c19 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c20 = c20 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c21 = c21 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c22 = c22 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c23 = c23 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c24 = c24 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c25 = c25 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if regexm(`\"`macval(line)'\"', \">([^<]*(Note|Caption|bandwidth)[^<]*)</text>\") scalar c26 = c26 + \"|\" + regexs(1)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n",
+        "output_files": {},
+        "completed": true
+      }
+    ],
+    "eof_rc": 0,
+    "eof_completed": true,
+    "eof_diagnostic": null,
+    "execution_trace": [],
+    "confinement": null
+  }
+}

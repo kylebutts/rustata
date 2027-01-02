@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "case_id": "exported_lists_repeat_variables",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 2,
+      "variables": [
+        {
+          "name": "a",
+          "storage_type": {
+            "kind": "byte"
+          },
+          "label": null,
+          "display_format": "%8.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "b",
+          "storage_type": {
+            "kind": "byte"
+          },
+          "label": null,
+          "display_format": "%8.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "c",
+          "storage_type": {
+            "kind": "byte"
+          },
+          "label": null,
+          "display_format": "%8.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "outsheet a b a | 0 a;b;a\noutfile a b a | 0         1          2          1\nexport delimited a b a | 0 a,b,a\nexport excel a b a | 0\noutsheet a a | 0 a;a\noutfile a a | 0         1          1\nexport delimited a a | 0 a,a\nexport excel a a | 0\noutsheet (a b) | 0 a;b\noutfile (a b) | 0         1          2\nexport delimited (a b) | 0 a,b\nexport excel (a b) | 0\noutsheet a(b) | 101\noutfile a(b) | 101\nexport delimited a(b) | 101\nexport excel a(b) | 101\noutsheet a (b) | 0 a;b\noutfile a (b) | 0         1          2\nexport delimited a (b) | 0 a,b\nexport excel a (b) | 0\noutsheet (a) (b) | 0 a;b\noutfile (a) (b) | 0         1          2\nexport delimited (a) (b) | 0 a,b\nexport excel (a) (b) | 0\noutsheet a - b | 0 a;b\noutfile a - b | 0         1          2\nexport delimited a - b | 0 a,b\nexport excel a - b | 0\noutsheet a* a | 0 a;a\noutfile a* a | 0         1          1\nexport delimited a* a | 0 a,a\nexport excel a* a | 0\noutsheet (a b) a | 0 a;b;a\noutfile (a b) a | 0         1          2          1\nexport delimited (a b) a | 0 a,b,a\nexport excel (a b) a | 0\noutsheet a nosuch | 111\noutfile a nosuch | 111\nexport delimited a nosuch | 111\nexport excel a nosuch | 111\nexport delimited () | 2 3\n",
+    "output_files": {},
+    "completed": true
+  }
+}

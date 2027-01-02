@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "case_id": "reshape_with_repeated_names",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 4,
+      "variables": [
+        {
+          "name": "id",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "t",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 12.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 21.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 22.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "k",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "wide y, i(id id) j(t) | 110 | id t y k\nwide y id, i(id) j(t) | 0 | id y1 id1 y2 id2 k\nwide y, i(id t) j(t) | 0 | id t y1 y2 k\nwide y t, i(id) j(t) | 0 | id y1 t1 y2 t2 k\nWIDE y, i(id) j(t) | 198 | id t y k\nwide y, I(id) j(t) | 198 | id t y k\nwide y k, i(id id k) j(t) | 110 | id t y k\nlong y, i(id id) j(t) | 110 | id y1 y2 k\nLONG y, i(id) j(t) | 198 | id y1 y2 k\nlong y, i(id) J(t) | 198 | id y1 y2 k\nwide y, i(id id) j(t) favor(memory) | 5 | id t y k\nwide y id, i(id) j(t) favor(memory) | 111 | id t y k\nwide y, i(id t) j(t) favor(memory) | 111 | id t y k\nwide y t, i(id) j(t) favor(memory) | 111 | id t y k\nWIDE y, i(id) j(t) favor(memory) | 198 | id t y k\nwide y, I(id) j(t) favor(memory) | 198 | id t y k\nwide y k, i(id id k) j(t) favor(memory) | 5 | id t y k\nlong y, i(id id) j(t) favor(memory) | 0 | id t y k\nLONG y, i(id) j(t) favor(memory) | 198 | id y1 y2 k\nlong y, i(id) J(t) favor(memory) | 198 | id y1 y2 k\nwide y, i(id id) j(t) favor(speed) | 110 | id t y k\nwide y id, i(id) j(t) favor(speed) | 0 | id y1 id1 y2 id2 k\nwide y, i(id t) j(t) favor(speed) | 0 | id t y1 y2 k\nwide y t, i(id) j(t) favor(speed) | 0 | id y1 t1 y2 t2 k\nWIDE y, i(id) j(t) favor(speed) | 198 | id t y k\nwide y, I(id) j(t) favor(speed) | 198 | id t y k\nwide y k, i(id id k) j(t) favor(speed) | 110 | id t y k\nlong y, i(id id) j(t) favor(speed) | 110 | id y1 y2 k\nLONG y, i(id) j(t) favor(speed) | 198 | id y1 y2 k\nlong y, i(id) J(t) favor(speed) | 198 | id y1 y2 k\nI id | 198 | id t y k\ni id | 0 | id t y k\nJ t | 198 | id t y k\nXij y | 198 | id t y k\nCLEAR | 198 | id t y k\nclear | 0 | id t y k\n",
+    "output_files": {},
+    "completed": true
+  }
+}

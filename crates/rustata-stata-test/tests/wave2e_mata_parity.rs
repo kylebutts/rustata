@@ -25204,16 +25204,16 @@ twoway (scatter x y) (lfit y x), name(b) title("two")
             }
         }
     }
-    // The number of cells, legends, titles "one" and notes "n", and how many cells are empty. A
-    // single graph is drawn without its note.
+    // The number of cells, legends, titles "one" and notes "n", and how many cells are empty. The
+    // note of a graph is drawn in its cell, and that of `notefrom()` once more (black-box Stata 19.5).
     for (options, expected) in [
-        ("", [2, 1, 1, 0, 0]),
-        ("legendfrom(b)", [2, 1, 1, 0, 0]),
-        ("loff", [2, 0, 1, 0, 0]),
-        ("legendfrom(b) hidelegendfrom", [2, 1, 1, 0, 1]),
+        ("", [2, 1, 1, 1, 0]),
+        ("legendfrom(b)", [2, 1, 1, 1, 0]),
+        ("loff", [2, 0, 1, 1, 0]),
+        ("legendfrom(b) hidelegendfrom", [2, 1, 1, 1, 1]),
         ("hidelegendfrom", [2, 1, 0, 0, 1]),
-        ("maintotoptitle", [2, 1, 1, 0, 0]),
-        ("notefrom(a)", [2, 1, 1, 1, 0]),
+        ("maintotoptitle", [2, 1, 1, 1, 0]),
+        ("notefrom(a)", [2, 1, 1, 2, 0]),
     ] {
         s.run_script(&format!("grc1leg2 a b, {options}")).unwrap();
         let plot = s.latest_plot().unwrap();
@@ -26566,6 +26566,8 @@ egen new = median(y) if runiform() < .7 ; egen new = rank(y) if runiform() < .7
 egen new = tag(g) if runiform() < .7 ; egen new = group(g b) if runiform() < .7 ; egen new = seq() if runiform() < .7, from(2)
 egen new = rowmean(y x) if runiform() < .7 ; egen new = anycount(g b) if runiform() < .7, values(1)
 egen new = pctile(y) if runiform() < .7, p(30) ; egen new = cut(y) if runiform() < .7, at(-9, 0, 9) ; egen new = mean(y), by(g)
+egen new = mean(y) if runiform() < .7 ; egen new = sd(y) if runiform() < .7 ; egen new = total(y) if runiform() < .7
+egen new = count(y) if runiform() < .7 ; bysort g: egen new = median(y) if runiform() < .7 ; egen new = rank(y) if runiform() < .7, by(g)
 mean y if runiform() < .1 in 1/3 | count ; total y if runiform() < .1 in 1/3 | count ; proportion b if runiform() < .1 in 1/3 | count ; mean y if runiform() < 0 | count
 mean y [pw=die] if runiform() < .7 ; total y [pw=t * 2] if runiform() < .7 ; proportion b [pw=t * 2] if runiform() < .7
 cloglog b x [pw=die] if runiform() < .7 ; cloglog b x [pw=t * 2] if runiform() < .7
@@ -26584,12 +26586,8 @@ fn wave2e_m31_random_sample_refusals() {
     s.set_output_enabled(false);
     s.run_script(M31_SETUP).unwrap();
     for command in [
-        "egen new = mean(y) if RANDOM < .7",
-        "egen new = sd(y) if RANDOM < .7",
-        "egen new = total(y) if RANDOM < .7",
-        "egen new = count(y) if RANDOM < .7",
-        "bysort g: egen new = median(y) if RANDOM < .7",
-        "egen new = rank(y) if RANDOM < .7, by(g)",
+        "egen new = seq() if RANDOM < .7, by(g)",
+        "egen new = rowtotal(y x) if RANDOM < .7",
         "oneway y g if RANDOM < .7",
         "heckprobit b x if RANDOM < .7, select(d = t)",
         "mean y [pw=RANDOM]",

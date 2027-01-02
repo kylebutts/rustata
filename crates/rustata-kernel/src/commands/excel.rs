@@ -17,20 +17,21 @@
 //! workbook's own epoch. Packages that cannot be edited safely fail before the file is changed.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use calamine::{
-    Cell, Data, DataRef, Range, Reader, Style, StyleRange, Xls, Xlsx, XlsxError,
+    Cell, Data, DataRef, NumberFormat, Range, Reader, Style, StyleRange, Xls, Xlsx, XlsxError,
     open_workbook_from_rs,
 };
 use rust_xlsxwriter::{Format, Formula, Workbook};
 
 use crate::commands::{
-    InRange, eval_row_mask, extract_if_in, is_valid_stata_varname, parse_options, resolve_varlist,
-    split_options, split_quoted_tokens, unquote_stata_string,
+    InRange, eval_row_mask, extract_if_in, is_valid_stata_varname, parse_options,
+    resolve_exported_vars, split_options, split_quoted_tokens, starts_quote, unquote_stata_string,
 };
 use crate::dataset::{
     ColumnData, FixedStrColumn, MAX_FIXED_STR_WIDTH, MAX_STATA_BYTE, MAX_STATA_INT, MAX_STATA_LONG,
@@ -39,7 +40,7 @@ use crate::dataset::{
 };
 use crate::runtime::expr_ext::{
     DisplayFormat, MS_PER_DAY, NumericKind, TimeUnit, format_display, format_display_padded,
-    parse_display_format, time_value_to_day_ms,
+    format_parsed_padded, parse_display_format, time_value_to_day_ms,
 };
 use crate::session::{SessionError, StataMissing, StataScalar, StataSession};
 
@@ -53,9 +54,10 @@ const EXCEL_1904_OFFSET: f64 = 20_454.0;
 /// Stata day of `01mar1900` (Excel serial 61), the first day after the phantom leap day.
 const FIRST_DAY_AFTER_PHANTOM_LEAP: f64 = -21_855.0;
 
-const RESERVED_NAMES: [&str; 20] = [
-    "_all", "_b", "byte", "_coef", "_cons", "double", "float", "if", "in", "int", "long", "_n",
-    "_N", "_pi", "_pred", "_rc", "_skip", "strL", "using", "with",
+/// Names that a header cell can't give.
+const RESERVED_NAMES: [&str; 17] = [
+    "_b", "byte", "_coef", "double", "float", "if", "in", "int", "long", "_n", "_N", "_pi",
+    "_pred", "_rc", "strL", "using", "with",
 ];
 
 // ===========================================================================
@@ -279,8 +281,10 @@ struct OpenedWorkbook {
     extents: Vec<Option<CellRect>>,
     /// Cells of the worksheet asked for ([`SheetsRead::One`]); `None` when there is no such one.
     range: Option<Range<Data>>,
-    /// Styles of that worksheet's cells (`.xlsx` only).
+    /// Styles of that worksheet's cells.
     styles: Option<SheetStyles>,
+    /// Used range of that worksheet, with its cells without a value (`.xls` only).
+    blank_bounds: Option<CellRect>,
     is_1904: bool,
     is_xlsx: bool,
 }
@@ -349,6 +353,57 @@ struct LoadedSheet {
     /// `<row>` elements with zero `<c>` cells (matching Stata 19.5 `import excel, describe` and
     /// unbounded `import excel <extvarlist>`).
     xml_bounds_with_empty_rows: Option<CellRect>,
+    /// What the cells of `.xlsx` formulas without a stored value count as.
+    unstored: BTreeMap<(u32, u32), Data>,
+}
+
+impl LoadedSheet {
+    fn cell(&self, pos: (u32, u32)) -> &Data {
+        let unstored = (!self.unstored.is_empty()).then(|| self.unstored.get(&pos));
+        let cell = unstored.flatten().or_else(|| self.range.get_value(pos));
+        cell.unwrap_or(&Data::Empty)
+    }
+}
+
+/// What the cell of an `.xlsx` formula without a stored value holds (black-box Stata 19.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unstored {
+    /// No `<v>`: a missing value.
+    Missing,
+    /// An empty `<v>`, as some programs write it.
+    Zero,
+    /// A formula of type `b`.
+    False,
+}
+
+impl Unstored {
+    /// The value, as the reader gives a stored one. A missing value is NaN.
+    fn value(self, number_format: Option<&calamine::NumberFormat>) -> Data {
+        let number = match self {
+            Self::False => return Data::Bool(false),
+            Self::Zero => 0.0,
+            Self::Missing => f64::NAN,
+        };
+        let is_date = number_format.is_some_and(|format| {
+            matches!(format.format_id, Some(14..=22 | 45..=47))
+                || classify_custom_date_format(&format.format_code).is_some()
+        });
+        match is_date {
+            true => {
+                let kind = calamine::ExcelDateTimeType::DateTime;
+                Data::DateTime(calamine::ExcelDateTime::new(number, kind, false))
+            }
+            false => Data::Float(number),
+        }
+    }
+}
+
+/// What one pass over the `<sheetData>` of a worksheet finds.
+#[derive(Default)]
+struct SheetExtent {
+    strict: Option<CellRect>,
+    with_empty_rows: Option<CellRect>,
+    unstored: UnstoredCells,
 }
 
 fn is_ole2_bytes(bytes: &[u8]) -> bool {
@@ -359,56 +414,25 @@ fn is_zip_bytes(bytes: &[u8]) -> bool {
     bytes.starts_with(b"PK\x03\x04")
 }
 
-/// Return `(strict_cell_bounds, row_inclusive_bounds)` for an `.xlsx` worksheet's `<sheetData>`.
-fn xlsx_sheetdata_bounds_from_pkg(
-    pkg: &XlsxPackage,
-    wb: &WorkbookInfo,
-    sheet_name: &str,
-) -> (Option<CellRect>, Option<CellRect>) {
-    let Some(rel_id) = wb
-        .sheets
-        .iter()
-        .find(|s| s.name == sheet_name)
-        .map(|s| s.rel_id.as_str())
-    else {
-        return (None, None);
+/// The [`SheetExtent`] of an `.xlsx` worksheet, empty if it cannot be read.
+fn xlsx_sheet_data_extent(pkg: &XlsxPackage, wb: &WorkbookInfo, sheet_name: &str) -> SheetExtent {
+    let found = || {
+        let sheet = wb.sheets.iter().find(|s| s.name == sheet_name)?;
+        let mut rels = wb.rels.iter();
+        let rel = rels.find(|r| r.id == sheet.rel_id && !r.external)?;
+        let target = resolve_part(&wb.part, &rel.target);
+        let xml = pkg.require_text(&target).ok()?;
+        let (rows, unstored) = sheet_data_columns(pkg, &target, &xml)?;
+        let (&min_r, &max_r) = (rows.keys().next()?, rows.keys().next_back()?);
+        let min_c = rows.values().flatten().map(|&(first, _)| first).min();
+        let max_c = rows.values().flatten().map(|&(_, last)| last).max();
+        Some(SheetExtent {
+            strict: min_c.zip(max_c).map(|(c0, c1)| (min_r, c0, max_r, c1)),
+            with_empty_rows: Some((min_r, min_c.unwrap_or(0), max_r, max_c.unwrap_or(0))),
+            unstored,
+        })
     };
-    let Some(target) = wb
-        .rels
-        .iter()
-        .find(|r| r.id == rel_id && !r.external)
-        .map(|r| resolve_part(&wb.part, &r.target))
-    else {
-        return (None, None);
-    };
-    let Ok(xml) = pkg.require_text(&target) else {
-        return (None, None);
-    };
-    let Some(rows) = sheet_data_columns(pkg, &target, &xml) else {
-        return (None, None);
-    };
-    let (Some(&min_r), Some(&max_r)) = (rows.keys().next(), rows.keys().next_back()) else {
-        return (None, None);
-    };
-    let min_c = rows.values().flatten().map(|&(first, _)| first).min();
-    let max_c = rows.values().flatten().map(|&(_, last)| last).max();
-    let strict = min_c.zip(max_c).map(|(c0, c1)| (min_r, c0, max_r, c1));
-    let row_inclusive = Some((min_r, min_c.unwrap_or(0), max_r, max_c.unwrap_or(0)));
-    (strict, row_inclusive)
-}
-
-fn xlsx_sheetdata_bounds(
-    session: &StataSession,
-    path: &Path,
-    sheet_name: &str,
-) -> (Option<CellRect>, Option<CellRect>) {
-    let Ok(pkg) = XlsxPackage::open(session, path) else {
-        return (None, None);
-    };
-    let Ok(wb) = read_workbook_info(&pkg) else {
-        return (None, None);
-    };
-    xlsx_sheetdata_bounds_from_pkg(&pkg, &wb, sheet_name)
+    found().unwrap_or_default()
 }
 
 fn union_cell_rect(a: Option<CellRect>, b: Option<CellRect>) -> Option<CellRect> {
@@ -498,15 +522,23 @@ fn open_workbook_bytes(
     let known_readable = session.readable_workbook.as_ref() == Some(&contents);
     let opened = if contents.as_xls {
         pad_ole2_short_last_sector(&mut bytes);
+        let layout = XlsLayout::read(&bytes);
         let mut workbook: Xls<_> =
             open_workbook_from_rs(std::io::Cursor::new(bytes)).map_err(|e| unreadable(&e))?;
         let sheet_names = workbook.sheet_names();
-        let mut range = None;
+        let (mut range, mut styles, mut blank_bounds) = (None, None, None);
         let extents = read_sheets(&sheet_names, read, known_readable, |name, keep| {
             let cells = workbook.worksheet_range(name).map_err(|e| unreadable(&e))?;
-            let extent = range_rect(&cells);
+            let values = range_rect(&cells);
+            let sheet = layout.as_ref().and_then(|layout| layout.sheet(name));
+            let (extent, cell_styles) = match sheet {
+                Some(sheet) => (sheet.used_range(values), Some(sheet.styles)),
+                None => (values, None),
+            };
             if keep {
                 range = Some(cells);
+                styles = cell_styles;
+                blank_bounds = extent;
             }
             Ok(extent)
         })?;
@@ -514,7 +546,8 @@ fn open_workbook_bytes(
             sheet_names,
             extents,
             range,
-            styles: None,
+            styles,
+            blank_bounds,
             is_1904: workbook.has_1904_epoch(),
             is_xlsx: false,
         }
@@ -538,6 +571,7 @@ fn open_workbook_bytes(
             extents,
             range,
             styles,
+            blank_bounds: None,
             is_1904: workbook.has_1904_epoch(),
             is_xlsx: true,
         }
@@ -663,21 +697,37 @@ fn load_sheet_from_opened(
         .range
         .ok_or_else(|| io_error(601, format!("worksheet {name} not found")))?;
     if wb.is_xlsx {
-        let (xml_bounds, xml_bounds_with_empty_rows) = xlsx_sheetdata_bounds(session, path, &name);
+        let extent = XlsxPackage::open(session, path)
+            .and_then(|pkg| {
+                Ok(xlsx_sheet_data_extent(
+                    &pkg,
+                    &read_workbook_info(&pkg)?,
+                    &name,
+                ))
+            })
+            .unwrap_or_default();
+        let style = |pos| wb.styles.as_ref().and_then(|styles| styles.get(pos));
+        let number_format = |pos| style(pos).and_then(|style| style.number_format.as_ref());
+        let unstored = extent.unstored.iter();
+        let unstored = unstored
+            .map(|&(pos, kind)| (pos, kind.value(number_format(pos))))
+            .collect();
         Ok(LoadedSheet {
             range,
             styles: wb.styles,
             is_1904: wb.is_1904,
-            xml_bounds,
-            xml_bounds_with_empty_rows,
+            xml_bounds: extent.strict,
+            xml_bounds_with_empty_rows: extent.with_empty_rows,
+            unstored,
         })
     } else {
         Ok(LoadedSheet {
             range,
-            styles: None,
+            styles: wb.styles,
             is_1904: wb.is_1904,
-            xml_bounds: None,
-            xml_bounds_with_empty_rows: None,
+            xml_bounds: wb.blank_bounds,
+            xml_bounds_with_empty_rows: wb.blank_bounds,
+            unstored: BTreeMap::new(),
         })
     }
 }
@@ -698,7 +748,7 @@ fn import_excel_describe_opened(
     for (name, calamine_used) in wb.sheet_names.into_iter().zip(wb.extents) {
         let xml_bounds = pkg_wb
             .as_ref()
-            .and_then(|(pkg, info)| xlsx_sheetdata_bounds_from_pkg(pkg, info, &name).1);
+            .and_then(|(pkg, info)| xlsx_sheet_data_extent(pkg, info, &name).with_empty_rows);
         sheets.push((name, union_cell_rect(calamine_used, xml_bounds)));
     }
 
@@ -787,12 +837,31 @@ fn resolve_cellrange(
     }
 }
 
-/// Stata display format for an Excel date/time cell, derived from its number format.
-fn date_cell_format(sheet: &LoadedSheet, pos: (u32, u32), cell: &Data) -> String {
-    let fallback = || match cell {
-        Data::DateTime(dt) if dt.is_duration() => "%tc".to_string(),
-        Data::DateTime(dt) if dt.as_f64().fract() == 0.0 => "%td".to_string(),
-        _ => "%tc".to_string(),
+/// What a cell with a date or time format shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DateKind {
+    Date,
+    Time,
+    DateTime,
+}
+
+/// What an Excel date/time cell shows and its Stata display format, both from its number format.
+/// `None` for the built-in formats of East Asian dates: Stata 19.5 reads such a cell as a number.
+fn date_cell_format(
+    sheet: &LoadedSheet,
+    pos: (u32, u32),
+    cell: &Data,
+) -> Option<(DateKind, &'static str)> {
+    use DateKind::{Date, DateTime, Time};
+    let Data::DateTime(value) = cell else {
+        return None;
+    };
+    let fallback = if value.is_duration() {
+        (Time, "%tc")
+    } else if value.as_f64().fract() == 0.0 {
+        (Date, "%td")
+    } else {
+        (DateTime, "%tc")
     };
     let Some(number_format) = sheet
         .styles
@@ -800,31 +869,62 @@ fn date_cell_format(sheet: &LoadedSheet, pos: (u32, u32), cell: &Data) -> String
         .and_then(|styles| styles.get(pos))
         .and_then(|style| style.number_format.as_ref())
     else {
-        return fallback();
+        return Some(fallback);
     };
-    let builtin = match number_format.format_id {
-        Some(14) => Some("%tdnn/dd/CCYY"),
-        Some(15) => Some("%tddd-Mon-YY"),
-        Some(16) => Some("%tddd-Mon"),
-        Some(17) => Some("%tdMon-YY"),
-        Some(18) => Some("%tchh:MM_AM"),
-        Some(19) => Some("%tchh:MM:SS_AM"),
-        Some(20) => Some("%tchH:MM"),
-        Some(21 | 46) => Some("%tcHH:MM:SS"),
-        Some(22) => Some("%tcnn/dd/ccYY_hh:MM"),
-        Some(45 | 47) => Some("%tcMM:SS"),
-        Some(27..=36 | 50..=58) => Some("%td"),
+    Some(match number_format.format_id {
+        Some(14) => (Date, "%tdnn/dd/CCYY"),
+        Some(15) => (Date, "%tddd-Mon-YY"),
+        Some(16) => (Date, "%tddd-Mon"),
+        Some(17) => (Date, "%tdMon-YY"),
+        Some(18) => (Time, "%tchh:MM_AM"),
+        Some(19) => (Time, "%tchh:MM:SS_AM"),
+        Some(20) => (Time, "%tchH:MM"),
+        Some(21 | 46) => (Time, "%tcHH:MM:SS"),
+        Some(22) => (DateTime, "%tcnn/dd/ccYY_hh:MM"),
+        Some(45 | 47) => (Time, "%tcMM:SS"),
+        id => match classify_custom_date_format(&number_format.format_code) {
+            Some(custom) => custom,
+            None if matches!(id, Some(27..=36 | 50..=58)) => return None,
+            // The `e` of other codes is no year of an era.
+            None if number_format.format_code.contains(['e', 'E']) => return None,
+            None => fallback,
+        },
+    })
+}
+
+/// Display format of a numeric column with at least one date or time cell. Cells that all show the
+/// same format keep it. Otherwise only the kinds of the date and time cells count (black-box Stata
+/// 19.5): all dates, all times of day, or anything else.
+fn date_column_format(sheet: &LoadedSheet, cells: &[((u32, u32), &Data)]) -> Option<&'static str> {
+    let formats: Vec<_> = cells
+        .iter()
+        .filter(|(_, cell)| cell_number(cell).is_some())
+        .map(|&(pos, cell)| date_cell_format(sheet, pos, cell))
+        .collect();
+    let (first_kind, first) = formats.iter().copied().flatten().next()?;
+    if formats.iter().all(|f| f.is_some_and(|(_, f)| f == first)) {
+        return Some(first);
+    }
+    let one_kind = formats.iter().flatten().all(|&(k, _)| k == first_kind);
+    Some(match first_kind {
+        DateKind::Date if one_kind => "%td",
+        DateKind::Time if one_kind => "%tcHH:MM:SS",
+        _ => "%tc",
+    })
+}
+
+/// The number in a cell, for a date its serial number.
+fn cell_number(cell: &Data) -> Option<f64> {
+    match cell {
+        Data::DateTime(dt) => Some(dt.as_f64()),
+        Data::Float(f) => Some(*f),
+        Data::Int(i) => Some(*i as f64),
         _ => None,
-    };
-    match builtin {
-        Some(fmt) => fmt.to_string(),
-        None => classify_custom_date_format(&number_format.format_code)
-            .map_or_else(fallback, str::to_string),
     }
 }
 
 /// Classify a custom Excel number format as date-only, time-only, or date-time.
-fn classify_custom_date_format(code: &str) -> Option<&'static str> {
+fn classify_custom_date_format(code: &str) -> Option<(DateKind, &'static str)> {
     let lower = code.to_ascii_lowercase();
     let mut chars = lower.chars();
     let (mut has_date, mut has_time, mut has_month, mut duration) = (false, false, false, false);
@@ -859,12 +959,14 @@ fn classify_custom_date_format(code: &str) -> Option<&'static str> {
             _ => {}
         }
     }
-    if duration || (has_date && has_time) {
-        Some("%tc")
+    if has_date && (has_time || duration) {
+        Some((DateKind::DateTime, "%tc"))
+    } else if duration {
+        Some((DateKind::Time, "%tc"))
     } else if has_time {
-        Some("%tcHH:MM:SS")
+        Some((DateKind::Time, "%tcHH:MM:SS"))
     } else if has_date || has_month {
-        Some("%td")
+        Some((DateKind::Date, "%td"))
     } else {
         None
     }
@@ -872,14 +974,8 @@ fn classify_custom_date_format(code: &str) -> Option<&'static str> {
 
 /// Stata value (days for `%td`, milliseconds for `%tc`) of a numeric cell in a date column.
 fn date_cell_value(cell: &Data, fmt: &str, is_1904: bool) -> Option<f64> {
-    let serial = match cell {
-        Data::DateTime(dt) => dt.as_f64(),
-        Data::Float(f) => *f,
-        Data::Int(i) => *i as f64,
-        Data::Bool(b) => f64::from(u8::from(*b)),
-        _ => return None,
-    };
-    if StataNum::from_f64(serial).is_missing() {
+    let serial = cell_number(cell)?;
+    if serial.is_nan() || StataNum::from_f64(serial).is_missing() {
         return None;
     }
     let days = excel_serial_to_stata_days(serial, is_1904);
@@ -894,15 +990,17 @@ fn date_cell_value(cell: &Data, fmt: &str, is_1904: bool) -> Option<f64> {
 fn cell_text(sheet: &LoadedSheet, pos: (u32, u32), cell: &Data) -> String {
     match cell {
         Data::String(s) | Data::DateTimeIso(s) | Data::DurationIso(s) => s.clone(),
+        Data::Float(f) if f.is_nan() => String::new(),
+        Data::DateTime(dt) if dt.as_f64().is_nan() => String::new(),
         Data::Float(f) => format_display(StataNum::from_f64(*f), "%18.0g").unwrap_or_default(),
         Data::Int(i) => format_display(StataNum::from_f64(*i as f64), "%18.0g").unwrap_or_default(),
         Data::Bool(b) => if *b { "1" } else { "0" }.to_string(),
-        Data::DateTime(_) => {
-            let fmt = date_cell_format(sheet, pos, cell);
-            date_cell_value(cell, &fmt, sheet.is_1904)
-                .and_then(|v| format_display_padded(StataNum::from_f64(v), &fmt))
-                .unwrap_or_else(|| ".".to_string())
-        }
+        Data::DateTime(dt) => match date_cell_format(sheet, pos, cell) {
+            Some((_, fmt)) => date_cell_value(cell, fmt, sheet.is_1904)
+                .and_then(|v| format_display_padded(StataNum::from_f64(v), fmt))
+                .unwrap_or_else(|| ".".to_string()),
+            None => cell_text(sheet, pos, &Data::Float(dt.as_f64())),
+        },
         Data::Error(_) | Data::Empty => String::new(),
     }
 }
@@ -965,7 +1063,7 @@ fn build_column(
     let cells: Vec<((u32, u32), &Data)> = rows
         .map(|row| {
             let pos = (row, col);
-            (pos, sheet.range.get_value(pos).unwrap_or(&Data::Empty))
+            (pos, sheet.cell(pos))
         })
         .collect();
     if allstring || cells.iter().any(|(_, cell)| is_text_cell(cell)) {
@@ -975,21 +1073,18 @@ fn build_column(
             .collect();
         return (string_column(values), String::new());
     }
-    if let Some((pos, first_date)) = cells
-        .iter()
-        .find(|(_, cell)| matches!(cell, Data::DateTime(_)))
-    {
-        let fmt = date_cell_format(sheet, *pos, first_date);
+    if let Some(fmt) = date_column_format(sheet, &cells) {
         let values: Vec<Option<f64>> = cells
             .iter()
-            .map(|(_, cell)| date_cell_value(cell, &fmt, sheet.is_1904))
+            .map(|(_, cell)| date_cell_value(cell, fmt, sheet.is_1904))
             .collect();
-        let data = if fmt.starts_with("%tc") {
+        let has_values = values.iter().any(Option::is_some);
+        let data = if fmt.starts_with("%tc") && has_values {
             numeric_column_double(&values)
         } else {
             numeric_column(&values)
         };
-        return (data, fmt);
+        return (data, fmt.to_string());
     }
     let non_empty: Vec<&Data> = cells
         .iter()
@@ -1004,10 +1099,8 @@ fn build_column(
     let values: Vec<Option<f64>> = cells
         .iter()
         .map(|(_, cell)| match cell {
-            Data::Float(f) => Some(*f),
-            Data::Int(i) => Some(*i as f64),
             Data::Bool(b) => Some(f64::from(u8::from(*b))),
-            _ => None,
+            _ => cell_number(cell).filter(|number| !number.is_nan()),
         })
         .collect();
     let fmt = if all_bool {
@@ -1015,7 +1108,7 @@ fn build_column(
     } else {
         let mut formats = cells
             .iter()
-            .filter(|(_, cell)| matches!(cell, Data::Float(_) | Data::Int(_)))
+            .filter(|(_, cell)| cell_number(cell).is_some())
             .map(|(pos, _)| builtin_numeric_format(sheet, *pos));
         let first = formats.next().flatten();
         first
@@ -1067,11 +1160,70 @@ fn sanitize_header(raw: &str) -> String {
         .to_string()
 }
 
-fn is_reserved_name(name: &str) -> bool {
+/// Names that Stata refuses for a variable, even after `case()`.
+fn is_refused_name(name: &str) -> bool {
     RESERVED_NAMES.contains(&name)
-        || name
-            .strip_prefix("str")
-            .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
+        || name == "_cons"
+        || name.strip_prefix("str").is_some_and(|width| {
+            !width.is_empty()
+                && !width.starts_with('0')
+                && width.chars().all(|c| c.is_ascii_digit())
+        })
+}
+
+/// The names and labels that `firstrow` takes from a row. Black-box Stata 19.5: a cell without a
+/// usable text and a repeated name give the letter of the column. If a repeated name's letter is
+/// the name of another column, all columns get their letters. `case()` comes last, for letters too,
+/// and can leave names that Stata refuses.
+fn header_names(
+    sheet: &LoadedSheet,
+    row: u32,
+    cols: std::ops::RangeInclusive<u32>,
+    case: NameCase,
+) -> Result<Vec<(String, Option<String>)>, SessionError> {
+    let letters: Vec<String> = cols.clone().map(column_letters).collect();
+    let mut names = Vec::with_capacity(letters.len());
+    let mut labels = Vec::with_capacity(letters.len());
+    for (col, letter) in cols.zip(&letters) {
+        let cell = sheet.cell((row, col));
+        let text = cell_text(sheet, (row, col), cell);
+        // Numbers and dates only give a label.
+        let name = match is_text_cell(cell) {
+            true => sanitize_header(&text),
+            false => String::new(),
+        };
+        let usable = !name.is_empty() && !RESERVED_NAMES.contains(&name.as_str());
+        names.push(if usable { name } else { letter.clone() });
+        labels.push((!text.is_empty()).then(|| text.chars().take(80).collect()));
+    }
+    let given: HashSet<String> = names.iter().cloned().collect();
+    let mut taken = HashSet::new();
+    let mut clash = false;
+    for (name, letter) in names.iter_mut().zip(&letters) {
+        if !taken.insert(name.clone()) {
+            clash |= given.contains(letter);
+            name.clone_from(letter);
+        }
+    }
+    if clash {
+        names = letters;
+    }
+    let mut taken = HashSet::new();
+    for name in &mut names {
+        *name = match case {
+            NameCase::Preserve => std::mem::take(name),
+            NameCase::Lower => name.to_lowercase(),
+            NameCase::Upper => name.to_uppercase(),
+        };
+        if is_refused_name(name) {
+            return Err(SessionError::syntax(format!("{name} invalid name")));
+        }
+        if !taken.insert(name.clone()) {
+            let message = format!("variable {name} already defined");
+            return Err(SessionError::runtime(110, message));
+        }
+    }
+    Ok(names.into_iter().zip(labels).collect())
 }
 
 /// Parse `import excel` main arguments: `<filename>`, `using <filename>`, or
@@ -1455,33 +1607,16 @@ fn import_excel_resolved(
             (r1 - data_start + 1) as usize
         };
         dataset = StataDataset::with_obs(n_obs);
-        let mut taken: HashSet<String> = HashSet::new();
-        for col in c0..=c1 {
-            let letters = column_letters(col);
-            let (name, label) = if opts.firstrow {
-                let pos = (r0, col);
-                let header_cell = sheet.range.get_value(pos).unwrap_or(&Data::Empty);
-                let raw = cell_text(&sheet, pos, header_cell);
-                let mut candidate = sanitize_header(&raw);
-                candidate = match opts.case {
-                    NameCase::Preserve => candidate,
-                    NameCase::Lower => candidate.to_lowercase(),
-                    NameCase::Upper => candidate.to_uppercase(),
-                };
-                let usable = !candidate.is_empty()
-                    && !is_reserved_name(&candidate)
-                    && !taken.contains(&candidate);
-                let label = (!raw.is_empty()).then(|| raw.chars().take(80).collect::<String>());
-                (if usable { candidate } else { letters }, label)
-            } else {
-                (letters, None)
-            };
+        let names = match opts.firstrow {
+            true => header_names(&sheet, r0, c0..=c1, opts.case)?,
+            false => (c0..=c1).map(|col| (column_letters(col), None)).collect(),
+        };
+        for (col, (name, label)) in (c0..=c1).zip(names) {
             let (data, fmt) = if n_obs == 0 {
                 (ColumnData::Byte(PackedCol::new()), String::new())
             } else {
                 build_column(&sheet, col, data_start..=r1, opts.allstring)
             };
-            taken.insert(name.clone());
             dataset.add_variable(StataVariable::with_metadata(name, label, fmt, None, data))?;
         }
     } else {
@@ -1527,6 +1662,8 @@ struct ExportOptions {
     cell: Option<(u32, u32)>,
     /// `keepcellfmt`: an overwritten cell keeps its existing style for non-date numbers.
     keepcellfmt: bool,
+    /// `datestring()`: dates become texts in this format.
+    datestring: Option<DisplayFormat>,
 }
 
 /// Split `"name", modify` at the first comma outside double quotes.
@@ -1583,6 +1720,15 @@ fn parse_export_options(opts_raw: &str) -> Result<ExportOptions, SessionError> {
             }
             (n, Some(arg)) if is_abbrev(n, "missing", 4) => {
                 out.missing = Some(unquote_arg(&arg)?);
+            }
+            (n, Some(arg)) if is_abbrev(n, "datestring", 4) => {
+                let text = unquote_arg(&arg)?;
+                let format = parse_display_format(&text);
+                let format = format.filter(|f| matches!(f, DisplayFormat::Time { .. }));
+                if out.datestring.is_some() || (format.is_none() && !text.is_empty()) {
+                    return Err(SessionError::syntax(format!("invalid datestring({text})")));
+                }
+                out.datestring = format;
             }
             ("cell", Some(arg)) => {
                 let spec = unquote_arg(&arg)?;
@@ -1683,6 +1829,21 @@ enum OutCell {
     Blank,
     /// A cell without a value, which still counts for the size of a new sheet.
     Empty,
+    /// Only the number format of a cell (`putexcel A1, nformat()`); a new cell stays without a value.
+    Style(Option<NumFmt>),
+    /// A text, a formula or an empty cell with a number format.
+    Styled(Box<OutCell>, NumFmt),
+}
+
+/// Which cells keep the style that they have in the workbook when a number is written over them.
+/// Texts and formulas always do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeepStyles {
+    No,
+    /// `export excel, keepcellfmt`: all but dates.
+    KeepCellFmt,
+    /// `putexcel`: those written without `nformat()`.
+    Unformatted,
 }
 
 /// Excel number format attached to a written number.
@@ -1693,6 +1854,63 @@ enum NumFmt {
 }
 
 type SheetCells = BTreeMap<(u32, u16), OutCell>;
+
+impl OutCell {
+    /// The cell without the number format of a [`Self::Styled`].
+    fn bare(&self) -> &OutCell {
+        match self {
+            OutCell::Styled(cell, _) => cell,
+            cell => cell,
+        }
+    }
+
+    /// What the cell holds, unless it is only a format, and its number format.
+    fn into_parts(self) -> (Option<OutCell>, Option<NumFmt>) {
+        match self {
+            OutCell::Style(num_fmt) => (None, num_fmt),
+            OutCell::Styled(cell, num_fmt) => (Some(*cell), Some(num_fmt)),
+            OutCell::Number { value, num_fmt } => {
+                let bare = OutCell::Number {
+                    value,
+                    num_fmt: None,
+                };
+                (Some(bare), num_fmt)
+            }
+            cell => (Some(cell), None),
+        }
+    }
+
+    fn num_fmt(&self) -> Option<&NumFmt> {
+        match self {
+            OutCell::Styled(_, num_fmt) => Some(num_fmt),
+            OutCell::Number { num_fmt, .. } | OutCell::Style(num_fmt) => num_fmt.as_ref(),
+            _ => None,
+        }
+    }
+
+    fn from_parts(cell: Option<OutCell>, num_fmt: Option<NumFmt>) -> OutCell {
+        match (cell, num_fmt) {
+            (None, num_fmt) => OutCell::Style(num_fmt),
+            (Some(OutCell::Number { value, .. }), num_fmt) => OutCell::Number { value, num_fmt },
+            (Some(cell), None) => cell,
+            (Some(cell), Some(num_fmt)) => OutCell::Styled(Box::new(cell), num_fmt),
+        }
+    }
+
+    /// Writes `new` over this cell, which waits for `putexcel save`. Black-box Stata 19.5: the
+    /// format that is there stays if `new` has none. With [`KeepStyles::No`], a number or a missing
+    /// value takes all formats away, its own too.
+    fn write(&mut self, new: OutCell, keep_styles: KeepStyles) {
+        let (old, there) = std::mem::replace(self, OutCell::Empty).into_parts();
+        let (new, given) = new.into_parts();
+        let is_plain = matches!(new, Some(OutCell::Number { .. } | OutCell::Empty));
+        let num_fmt = match is_plain && keep_styles == KeepStyles::No {
+            true => Some(NumFmt::Builtin(0)),
+            false => given.or(there),
+        };
+        *self = OutCell::from_parts(new.or(old), num_fmt);
+    }
+}
 
 // ===========================================================================
 // export excel into an existing workbook: surgical OOXML package modification
@@ -2306,6 +2524,11 @@ impl XlsxPackage {
                 format!("file {} could not be read: {e}", path.display()),
             )
         })?;
+        Self::from_bytes(path, bytes)
+    }
+
+    /// The package in `bytes`; `path` is only for messages.
+    fn from_bytes(path: &Path, bytes: Vec<u8>) -> Result<Self, SessionError> {
         let mut archive =
             zip::ZipArchive::new(std::io::Cursor::new(bytes.as_slice())).map_err(|e| {
                 unsafe_to_modify(
@@ -2977,8 +3200,14 @@ impl Styles {
     }
 
     /// Cell style (`s`) index for a written number format.
-    fn xf_for(&mut self, pkg: &XlsxPackage, fmt: &NumFmt) -> Result<u32, SessionError> {
-        let key = format!("{fmt:?}");
+    /// With `base`, all but the number format is as in that style of the workbook.
+    fn xf_for(
+        &mut self,
+        pkg: &XlsxPackage,
+        fmt: &NumFmt,
+        base: Option<&str>,
+    ) -> Result<u32, SessionError> {
+        let key = format!("{fmt:?} {base:?}");
         if let Some(&xf) = self.xf_by_fmt.get(&key) {
             return Ok(xf);
         }
@@ -3000,9 +3229,15 @@ impl Styles {
         };
         let xf = u32::try_from(self.xf_count + self.new_xfs.len())
             .map_err(|_| pkg.fail("too many cell styles"))?;
-        self.new_xfs.push(format!(
-            "<xf numFmtId=\"{num_fmt_id}\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
-        ));
+        let plain = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";
+        let base = match (base, &self.xml) {
+            (Some(base), Some(xml)) => nth_cell_xf(xml, base).unwrap_or(plain),
+            _ => plain,
+        };
+        let tag_end = base.find('>').map_or(base.len(), |at| at + 1);
+        let tag = with_attr(&base[..tag_end], "numFmtId", &num_fmt_id.to_string());
+        let tag = with_attr(&tag, "applyNumberFormat", "1");
+        self.new_xfs.push(tag + &base[tag_end..]);
         self.xf_by_fmt.insert(key, xf);
         Ok(xf)
     }
@@ -3142,6 +3377,15 @@ impl SheetCell {
     }
 }
 
+/// The element of cell style `index` in `styles.xml`.
+fn nth_cell_xf<'a>(xml: &'a str, index: &str) -> Option<&'a str> {
+    let parent = find_child(xml, root_named(xml, "styleSheet")?, "cellXfs")?;
+    let xfs = child_tags(xml, parent, "xf")?;
+    let &(start, tag_end) = xfs.get(index.trim().parse::<usize>().ok()?)?;
+    let (start, end) = element_span(xml, "xf", start, tag_end)?;
+    Some(&xml[start..end])
+}
+
 fn cell_ref(row: u32, col: u32) -> String {
     format!("{}{}", column_letters(col), row + 1)
 }
@@ -3222,18 +3466,38 @@ fn cell_column(tag: &str, prev_col: Option<u32>) -> (u32, bool) {
     (col, explicit.is_some())
 }
 
-/// The rows [`parse_sheet_data`] finds, each with its first and last column, read in one pass that
-/// keeps no text. `None` where [`parse_sheet_data`] fails.
+/// The formulas without a stored value, with their places.
+type UnstoredCells = Vec<((u32, u32), Unstored)>;
+
+/// The first and the last column of each row.
+type RowColumns = BTreeMap<u32, Option<(u32, u32)>>;
+
+/// The rows [`parse_sheet_data`] finds, and the formulas without a stored value, read in one pass
+/// that keeps no text. `None` where [`parse_sheet_data`] fails.
 fn sheet_data_columns(
     pkg: &XlsxPackage,
     part: &str,
     xml: &str,
-) -> Option<BTreeMap<u32, Option<(u32, u32)>>> {
+) -> Option<(RowColumns, UnstoredCells)> {
     let (s, e) = sheet_data_tag(pkg, part, xml).ok()?;
     let mut rows = BTreeMap::new();
+    let mut unstored = Vec::new();
     if is_empty_element(&xml[s..e]) {
-        return Some(rows);
+        return Some((rows, unstored));
     }
+    // The start tag of the cell read last, whether it has a formula, and the text of its value.
+    let mut cell: (&str, bool, Option<&str>) = ("", false, None);
+    let note = |(tag, is_formula, value): (&str, bool, Option<&str>)| {
+        if !is_formula || value.is_some_and(|value| !value.trim().is_empty()) {
+            return None;
+        }
+        match (tag_attr(tag, "t").as_deref(), value) {
+            (Some("b"), _) => Some(Unstored::False),
+            (None | Some("n"), Some(_)) => Some(Unstored::Zero),
+            (None | Some("n"), None) => Some(Unstored::Missing),
+            _ => None,
+        }
+    };
     // Elements open below `<sheetData>`, and the row read last with its columns so far.
     let mut open: Vec<&str> = Vec::new();
     let mut row: Option<(u32, Option<(u32, u32)>)> = None;
@@ -3258,17 +3522,32 @@ fn sheet_data_columns(
                     let (col, _) = cell_column(tag, prev_col);
                     prev_col = Some(col);
                     *columns = Some(columns.map_or((col, col), |(a, b)| (a.min(col), b.max(col))));
+                    cell = (tag, false, None);
+                } else if open == ["row", "c"] && name == "f" {
+                    cell.1 = true;
+                } else if open == ["row", "c"] && name == "v" {
+                    let text = xml[te..].split('<').next();
+                    cell.2 = if empty { Some("") } else { text };
                 }
                 if !empty {
                     open.push(name);
                 }
             }
             Markup::End => match open.pop() {
-                Some(name) if name == end_tag_name(tag) => {}
+                Some(name) if name == end_tag_name(tag) => {
+                    if name == "c"
+                        && open == ["row"]
+                        && let (Some((row, _)), Some(col)) = (row, prev_col)
+                        && let Some(kind) = note(cell)
+                    {
+                        unstored.push(((row, col), kind));
+                    }
+                }
                 Some(_) => return None,
                 None => {
                     rows.extend(row);
-                    return (end_tag_name(tag) == "sheetData").then_some(rows);
+                    let is_whole = end_tag_name(tag) == "sheetData";
+                    return is_whole.then_some((rows, unstored));
                 }
             },
         }
@@ -3608,7 +3887,7 @@ fn modify_existing_workbook(
     sheet_name: &str,
     cells: &SheetCells,
     replace: bool,
-    keep_cell_fmt: bool,
+    keep_styles: KeepStyles,
 ) -> Result<Vec<u8>, SessionError> {
     validate_sheet_name(sheet_name)?;
     let mut pkg = XlsxPackage::open(session, path)?;
@@ -3674,11 +3953,13 @@ fn modify_existing_workbook(
         had_formula
     } else {
         check_formula_overwrites(&pkg, &data, cells)?;
-        cells.keys().any(|&(r, c)| {
-            data.rows
-                .get(&r)
-                .and_then(|row| row.cells.get(&u32::from(c)))
-                .is_some_and(|cell| cell.formula.is_some())
+        cells.iter().any(|(&(r, c), cell)| {
+            !matches!(cell, OutCell::Style(_))
+                && data
+                    .rows
+                    .get(&r)
+                    .and_then(|row| row.cells.get(&u32::from(c)))
+                    .is_some_and(|cell| cell.formula.is_some())
         })
     };
 
@@ -3687,17 +3968,41 @@ fn modify_existing_workbook(
     for (&(r, c), cell) in cells {
         let col = u32::from(c);
         let reference = cell_ref(r, col);
+        if let OutCell::Style(num_fmt) = cell
+            && let Some(row) = data.rows.get_mut(&r)
+            && let Some(old) = row.cells.get_mut(&col)
+        {
+            if let Some(num_fmt) = num_fmt {
+                let base = old.style().filter(|_| keep_styles != KeepStyles::No);
+                let xf = styles.xf_for(&pkg, num_fmt, base.as_deref())?;
+                let tag = old.start_tag();
+                let styled = with_attr(tag, "s", &xf.to_string());
+                old.xml.replace_range(..tag.len(), &styled);
+                row.touched = true;
+            }
+            continue;
+        }
         let existing = data.rows.get(&r).and_then(|row| row.cells.get(&col));
         if existing.is_some_and(SheetCell::is_shared_string) {
             released_strings += 1;
         }
         // `Some(None)`: an existing cell with the default style (no `s` attribute).
-        let kept_style: Option<Option<String>> = existing.map(SheetCell::style);
+        let mut kept_style: Option<Option<String>> = existing.map(SheetCell::style);
+        // Under `putexcel`, a new number format leaves fonts, colors and borders as they are.
+        let base = kept_style.clone().flatten();
+        let base = base.filter(|_| keep_styles == KeepStyles::Unformatted);
+        let mut is_styled = false;
+        if let OutCell::Styled(_, num_fmt) = cell {
+            let xf = styles.xf_for(&pkg, num_fmt, base.as_deref())?;
+            kept_style = Some(Some(xf.to_string()));
+            is_styled = true;
+        }
+        let cell = cell.bare();
         let style_attr = |s: Option<&String>| {
             s.map(|s| format!(" s=\"{}\"", xml_escape(s, true)))
                 .unwrap_or_default()
         };
-        if matches!(cell, OutCell::Blank | OutCell::Empty) {
+        if matches!(cell, OutCell::Blank) {
             if let Some(row) = data.rows.get_mut(&r) {
                 row.touched = true;
                 row.cells.remove(&col);
@@ -3707,12 +4012,18 @@ fn modify_existing_workbook(
         let xml = match cell {
             OutCell::Number { value, num_fmt } => {
                 // Stata 19.5 (black-box): a date/datetime value always takes its date style;
-                // any other number keeps the overwritten cell's style under `keepcellfmt` and
-                // otherwise takes its own number format.
+                // any other number keeps the overwritten cell's style under `keepcellfmt`, or takes
+                // its own number format. Without one, `putexcel` keeps the style too.
                 let is_date = matches!(num_fmt, Some(NumFmt::Builtin(14 | 22)));
                 let style = match (num_fmt, &kept_style) {
-                    (_, Some(s)) if keep_cell_fmt && !is_date => style_attr(s.as_ref()),
-                    (Some(nf), _) => format!(" s=\"{}\"", styles.xf_for(&pkg, nf)?),
+                    (_, Some(s)) if keep_styles == KeepStyles::KeepCellFmt && !is_date => {
+                        style_attr(s.as_ref())
+                    }
+                    (Some(nf), _) => {
+                        let xf = styles.xf_for(&pkg, nf, base.as_deref())?;
+                        format!(" s=\"{xf}\"")
+                    }
+                    (None, Some(s)) if keep_styles != KeepStyles::No => style_attr(s.as_ref()),
                     (None, _) => String::new(),
                 };
                 format!(
@@ -3739,7 +4050,18 @@ fn modify_existing_workbook(
                     xml_escape(f, false)
                 )
             }
-            OutCell::Blank | OutCell::Empty => unreachable!(),
+            // A missing value of `export excel` is an empty cell, so its row still counts.
+            OutCell::Empty => {
+                let kept = kept_style.as_ref().and_then(Option::as_ref);
+                let style = style_attr(kept.filter(|_| is_styled || keep_styles != KeepStyles::No));
+                format!("<c r=\"{reference}\"{style}/>")
+            }
+            OutCell::Style(num_fmt) => {
+                let xf = num_fmt.as_ref().map(|nf| styles.xf_for(&pkg, nf, None));
+                let style = style_attr(xf.transpose()?.map(|xf| xf.to_string()).as_ref());
+                format!("<c r=\"{reference}\"{style}/>")
+            }
+            OutCell::Blank | OutCell::Styled(..) => unreachable!(),
         };
         let row = data.rows.entry(r).or_insert_with(|| SheetRow {
             lead: Vec::new(),
@@ -3893,7 +4215,9 @@ fn check_formula_overwrites(
     data: &SheetData,
     cells: &SheetCells,
 ) -> Result<(), SessionError> {
-    let written = |r: u32, c: u32| u16::try_from(c).is_ok_and(|c| cells.contains_key(&(r, c)));
+    let writes = |cell: &OutCell| !matches!(cell, OutCell::Style(_));
+    let written =
+        |r: u32, c: u32| u16::try_from(c).is_ok_and(|c| cells.get(&(r, c)).is_some_and(writes));
     let mut orphaned_shared: HashSet<String> = HashSet::new();
     for (&r, row) in &data.rows {
         for (&c, cell) in &row.cells {
@@ -3902,8 +4226,10 @@ fn check_formula_overwrites(
                     let (r1, c1, r2, c2) = *range;
                     let size = u64::from(r2 - r1 + 1) * u64::from(c2 - c1 + 1);
                     let covered = cells
-                        .keys()
-                        .filter(|&&(wr, wc)| in_range(*range, wr, u32::from(wc)))
+                        .iter()
+                        .filter(|&(&(wr, wc), cell)| {
+                            writes(cell) && in_range(*range, wr, u32::from(wc))
+                        })
                         .count() as u64;
                     if covered > 0 && covered < size {
                         return Err(pkg.fail(format!(
@@ -3944,21 +4270,36 @@ fn check_formula_overwrites(
 /// Excel number format for a Stata display format (`None` = General).
 fn excel_number_format(fmt: Option<&DisplayFormat>) -> Option<NumFmt> {
     match fmt? {
+        // Black-box Stata 19.5: `%8.0fc` and a decimal comma count as `%8.0f`, and commas show only
+        // with two decimals or a `g`. For formats with other decimals and for `%9.0g`, Stata writes
+        // `0`, which hides the decimals in Excel; here they stay. Stata imports both alike.
+        DisplayFormat::Numeric {
+            euro_comma: true, ..
+        } => Some(NumFmt::Builtin(1)),
         DisplayFormat::Numeric {
             kind: NumericKind::Fixed,
             decimals,
             comma,
             ..
         } => match (decimals, comma) {
-            (0, false) => Some(NumFmt::Builtin(1)),
+            (0, _) => Some(NumFmt::Builtin(1)),
             (2, false) => Some(NumFmt::Builtin(2)),
-            (0, true) => Some(NumFmt::Builtin(3)),
             (2, true) => Some(NumFmt::Builtin(4)),
             (d, c) => {
                 let int_part = if *c { "#,##0" } else { "0" };
                 Some(NumFmt::Custom(format!("{int_part}.{}", "0".repeat(*d))))
             }
         },
+        DisplayFormat::Numeric {
+            kind: NumericKind::General,
+            comma: true,
+            ..
+        } => Some(NumFmt::Builtin(3)),
+        DisplayFormat::Numeric {
+            kind: NumericKind::Exponential,
+            decimals: 2,
+            ..
+        } => Some(NumFmt::Builtin(11)),
         _ => None,
     }
 }
@@ -3974,6 +4315,8 @@ struct ExportColumn<'a> {
     num_fmt: Option<NumFmt>,
     /// What `missing()` writes: a text that is a number counts as one.
     missing: Option<(&'a str, Option<f64>)>,
+    /// The format of `datestring()`, for a date.
+    date_text: Option<&'a DisplayFormat>,
     is_1904: bool,
 }
 
@@ -4031,6 +4374,16 @@ impl<'a> ExportColumn<'a> {
             (_, Some((text, None))) => return Ok(ExportCell::Text(Cow::Borrowed(text))),
             (_, None) => return Ok(ExportCell::Blank),
         };
+        // Black-box Stata 19.5: this ignores the unit of the variable, and the text has the full
+        // width of the format, unless that is left-justified.
+        if let Some(format) = self.date_text {
+            let text = format_parsed_padded(StataNum::from_f64(x), format).unwrap_or_default();
+            let text = match format {
+                DisplayFormat::Time { left: true, .. } => text.trim().to_string(),
+                _ => text,
+            };
+            return Ok(ExportCell::Text(text.into()));
+        }
         let number = |value, formatted| Ok(ExportCell::Number { value, formatted });
         let serial = |days| stata_days_to_excel_serial(days, self.is_1904);
         if is_generic_time(&self.var.display_format) {
@@ -4179,7 +4532,8 @@ fn export_column<'a>(
                 TimeUnit::Clock | TimeUnit::LeapClock => 22,
                 _ => 14,
             })),
-            other => excel_number_format(other.as_ref()),
+            // With `keepcellfmt`, the format of other numbers is up to the cell, also in a new file.
+            other => excel_number_format(other.as_ref().filter(|_| !opts.keepcellfmt)),
         },
         format,
         missing: opts.missing.as_deref().map(|text| {
@@ -4188,6 +4542,7 @@ fn export_column<'a>(
                 _ => (text, None),
             }
         }),
+        date_text: opts.datestring.as_ref().filter(|_| is_date),
         is_1904,
     })
 }
@@ -4243,11 +4598,26 @@ fn write_workbook(sheets: &[(String, SheetCells)]) -> Result<Vec<u8>, SessionErr
         worksheet
             .set_name(name)
             .map_err(|e| SessionError::syntax(format!("invalid worksheet name \"{name}\": {e}")))?;
-        // Empty strings are written as `=""` formula cells whose cached result is the empty
-        // text, so readers decode them as empty strings rather than blanks or zeros.
+        // The library writes an empty result of a formula as this text.
         worksheet.set_formula_result_default("");
+        let mut format_of = |nf: &NumFmt| {
+            let format = formats.entry(format!("{nf:?}"));
+            let format = format.or_insert_with(|| match nf {
+                NumFmt::Builtin(id) => Format::new().set_num_format_index(*id),
+                NumFmt::Custom(code) => Format::new().set_num_format(code),
+            });
+            format.clone()
+        };
         for (&(row, col), cell) in cells {
-            match cell {
+            let format = match (cell.bare(), cell.num_fmt()) {
+                // An empty cell is only written with a format.
+                (OutCell::Style(_) | OutCell::Empty, None | Some(NumFmt::Builtin(0))) => {
+                    format_of(&NumFmt::Custom("General".into()))
+                }
+                (_, Some(num_fmt)) => format_of(num_fmt),
+                (_, None) => Format::default(),
+            };
+            match cell.bare() {
                 OutCell::Number { value, num_fmt } => match num_fmt {
                     None => {
                         worksheet
@@ -4255,38 +4625,65 @@ fn write_workbook(sheets: &[(String, SheetCells)]) -> Result<Vec<u8>, SessionErr
                             .map_err(xlsx_error)?;
                     }
                     Some(nf) => {
-                        let key = format!("{nf:?}");
-                        let format = formats.entry(key).or_insert_with(|| match nf {
-                            NumFmt::Builtin(id) => Format::new().set_num_format_index(*id),
-                            NumFmt::Custom(code) => Format::new().set_num_format(code),
-                        });
                         worksheet
-                            .write_number_with_format(row, col, *value, format)
+                            .write_number_with_format(row, col, *value, &format_of(nf))
                             .map_err(xlsx_error)?;
                     }
                 },
+                // Empty strings are written as `=""` formula cells whose cached result is the empty
+                // text, so readers decode them as empty strings rather than blanks or zeros.
                 OutCell::Text(text) if text.is_empty() => {
                     worksheet
-                        .write_formula(row, col, Formula::new("=\"\"").set_result(""))
+                        .write_formula_with_format(
+                            row,
+                            col,
+                            Formula::new("=\"\"").set_result(""),
+                            &format,
+                        )
                         .map_err(xlsx_error)?;
                 }
                 OutCell::Text(text) => {
                     let clipped: String = text.chars().take(32_767).collect();
                     worksheet
-                        .write_string(row, col, clipped)
+                        .write_string_with_format(row, col, clipped, &format)
                         .map_err(xlsx_error)?;
                 }
                 OutCell::Formula(expr) => {
                     let f = expr.trim().strip_prefix('=').unwrap_or(expr.trim());
                     worksheet
-                        .write_formula(row, col, Formula::new(f))
+                        .write_formula_with_format(
+                            row,
+                            col,
+                            Formula::new(f).set_result("0"),
+                            &format,
+                        )
                         .map_err(xlsx_error)?;
                 }
-                OutCell::Blank | OutCell::Empty => {}
+                OutCell::Style(_) | OutCell::Empty => {
+                    worksheet
+                        .write_blank(row, col, &format)
+                        .map_err(xlsx_error)?;
+                }
+                OutCell::Blank | OutCell::Styled(..) => {}
             }
         }
     }
-    workbook.save_to_buffer().map_err(xlsx_error)
+    let bytes = workbook.save_to_buffer().map_err(xlsx_error)?;
+    let has_formula = |cell: &OutCell| matches!(cell.bare(), OutCell::Formula(_));
+    if !sheets
+        .iter()
+        .any(|(_, cells)| cells.values().any(has_formula))
+    {
+        return Ok(bytes);
+    }
+    // Formulas have no result yet: with one, Stata imports it instead of a missing value.
+    let mut pkg = XlsxPackage::from_bytes(Path::new("workbook"), bytes)?;
+    for index in 1..=sheets.len() {
+        let part = format!("xl/worksheets/sheet{index}.xml");
+        let xml = pkg.require_text(&part)?;
+        pkg.set_text(&part, xml.replace("</f><v>0</v></c>", "</f></c>"));
+    }
+    pkg.finish()
 }
 
 // ---------------------------------------------------------------------------
@@ -4686,7 +5083,7 @@ fn write_biff8_xls(
                     ),
                 ));
             }
-            if matches!(cell, OutCell::Formula(_)) {
+            if matches!(cell.bare(), OutCell::Formula(_)) {
                 return Err(SessionError::not_implemented(
                     "putexcel formula() to legacy .xls is not implemented",
                 ));
@@ -4702,45 +5099,37 @@ fn write_biff8_xls(
     let mut custom_fmts: Vec<(u16, String)> = Vec::new();
     let mut custom_fmt_ids: BTreeMap<String, u16> = BTreeMap::new();
     let mut xf_ifmts: Vec<u16> = Vec::new();
-    let mut xf_map: BTreeMap<u16, u16> = BTreeMap::new();
+    let mut xf_map: BTreeMap<u16, u16> = BTreeMap::from([(0, 15)]);
 
     for (_, cells) in sheets {
         for cell in cells.values() {
-            match cell {
-                OutCell::Text(s) => {
-                    sst_total_refs = sst_total_refs.saturating_add(1);
-                    if !sst_map.contains_key(s) {
-                        let idx = sst_strings.len() as u32;
-                        sst_map.insert(s.clone(), idx);
-                        sst_strings.push(s.clone());
-                    }
+            if let OutCell::Text(s) = cell.bare() {
+                sst_total_refs = sst_total_refs.saturating_add(1);
+                if !sst_map.contains_key(s) {
+                    let idx = sst_strings.len() as u32;
+                    sst_map.insert(s.clone(), idx);
+                    sst_strings.push(s.clone());
                 }
-                OutCell::Number {
-                    num_fmt: Some(nf), ..
-                } => {
-                    let ifmt = match nf {
-                        NumFmt::Builtin(id) => u16::from(*id),
-                        NumFmt::Custom(code) => {
-                            if let Some(&id) = custom_fmt_ids.get(code) {
-                                id
-                            } else {
-                                let id = 164u16.saturating_add(custom_fmts.len() as u16);
-                                custom_fmt_ids.insert(code.clone(), id);
-                                custom_fmts.push((id, code.clone()));
-                                id
-                            }
+            }
+            if let Some(nf) = cell.num_fmt() {
+                let ifmt = match nf {
+                    NumFmt::Builtin(id) => u16::from(*id),
+                    NumFmt::Custom(code) => {
+                        if let Some(&id) = custom_fmt_ids.get(code) {
+                            id
+                        } else {
+                            let id = 164u16.saturating_add(custom_fmts.len() as u16);
+                            custom_fmt_ids.insert(code.clone(), id);
+                            custom_fmts.push((id, code.clone()));
+                            id
                         }
-                    };
-                    if ifmt != 0 && !xf_map.contains_key(&ifmt) {
-                        let xf_idx = 16u16.saturating_add(xf_ifmts.len() as u16);
-                        xf_map.insert(ifmt, xf_idx);
-                        xf_ifmts.push(ifmt);
                     }
+                };
+                if let Entry::Vacant(free) = xf_map.entry(ifmt) {
+                    let xf_idx = 16u16.saturating_add(xf_ifmts.len() as u16);
+                    free.insert(xf_idx);
+                    xf_ifmts.push(ifmt);
                 }
-                OutCell::Number { num_fmt: None, .. }
-                | OutCell::Blank
-                | OutCell::Empty
-                | OutCell::Formula(_) => {}
             }
         }
     }
@@ -4840,77 +5229,10 @@ fn write_biff8_xls(
         let off = bs_pos_offsets[sheet_idx];
         wb[off..off + 4].copy_from_slice(&sheet_start.to_le_bytes());
 
-        // Worksheet BOF (dt = 0x0010)
-        let mut sbof = bof;
-        sbof[2..4].copy_from_slice(&0x0010u16.to_le_bytes());
-        push_biff_record(&mut wb, 0x0809, &sbof);
-
-        // DIMENSIONS (`0x0200`)
-        let mut min_r = u32::MAX;
-        let mut max_r = 0u32;
-        let mut min_c = u16::MAX;
-        let mut max_c = 0u16;
-        let mut has_cells = false;
-        for (&(r, c), cell) in cells {
-            if matches!(cell, OutCell::Blank) {
-                continue;
-            }
-            has_cells = true;
-            min_r = min_r.min(r);
-            max_r = max_r.max(r);
-            min_c = min_c.min(c);
-            max_c = max_c.max(c);
-        }
-        let mut dim = [0u8; 14];
-        if has_cells {
-            dim[0..4].copy_from_slice(&min_r.to_le_bytes());
-            dim[4..8].copy_from_slice(&(max_r + 1).to_le_bytes());
-            dim[8..10].copy_from_slice(&min_c.to_le_bytes());
-            dim[10..12].copy_from_slice(&(max_c + 1).to_le_bytes());
-        }
-        push_biff_record(&mut wb, 0x0200, &dim);
-
-        for (&(row, col), cell) in cells {
-            let r16 = row as u16;
-            match cell {
-                OutCell::Number { value, num_fmt } => {
-                    let xf_idx = match num_fmt {
-                        None => 15u16,
-                        Some(NumFmt::Builtin(id)) => {
-                            xf_map.get(&u16::from(*id)).copied().unwrap_or(15)
-                        }
-                        Some(NumFmt::Custom(code)) => custom_fmt_ids
-                            .get(code)
-                            .and_then(|id| xf_map.get(id))
-                            .copied()
-                            .unwrap_or(15),
-                    };
-                    let mut rec = [0u8; 14];
-                    rec[0..2].copy_from_slice(&r16.to_le_bytes());
-                    rec[2..4].copy_from_slice(&col.to_le_bytes());
-                    rec[4..6].copy_from_slice(&xf_idx.to_le_bytes());
-                    rec[6..14].copy_from_slice(&value.to_le_bytes());
-                    push_biff_record(&mut wb, 0x0203, &rec); // NUMBER
-                }
-                OutCell::Text(s) => {
-                    let isst = sst_map[s];
-                    let mut rec = [0u8; 10];
-                    rec[0..2].copy_from_slice(&r16.to_le_bytes());
-                    rec[2..4].copy_from_slice(&col.to_le_bytes());
-                    rec[4..6].copy_from_slice(&15u16.to_le_bytes());
-                    rec[6..10].copy_from_slice(&isst.to_le_bytes());
-                    push_biff_record(&mut wb, 0x00FD, &rec); // LABELSST
-                }
-                OutCell::Empty => {
-                    let place = [r16, col, 15].map(u16::to_le_bytes).concat();
-                    push_biff_record(&mut wb, 0x0201, &place); // BLANK
-                }
-                OutCell::Blank | OutCell::Formula(_) => {}
-            }
-        }
-
-        // Worksheet EOF (`0x000A`)
-        push_biff_record(&mut wb, 0x000A, &[]);
+        let ids = (&custom_fmt_ids, &xf_map);
+        wb.extend(build_fresh_biff8_worksheet(
+            cells, 15, ids.0, ids.1, &sst_map,
+        ));
     }
 
     wrap_ole2_cfb(&wb)
@@ -5536,6 +5858,160 @@ fn parse_biff8_records(stream: &[u8]) -> Result<Vec<BiffRec>, String> {
     Ok(recs)
 }
 
+/// What the worksheets of a BIFF8 `.xls` workbook say about cells besides their values.
+struct XlsLayout {
+    stream: Vec<u8>,
+    /// Name and position in the stream of each sheet.
+    sheets: Vec<(String, usize)>,
+    /// The default style, then one per XF record. Only the number formats are filled in.
+    palette: Vec<Style>,
+}
+
+struct XlsSheetLayout {
+    styles: SheetStyles,
+    /// Bounds of the cells that hold a format but no value.
+    blanks: Option<CellRect>,
+    /// The last row with a ROW record.
+    last_row: Option<u32>,
+}
+
+impl XlsSheetLayout {
+    /// The used range of `import excel`, given the bounds of the values. Black-box Stata 19.5: blank
+    /// cells count, and a ROW record moves the last row but never the first.
+    fn used_range(&self, values: Option<CellRect>) -> Option<CellRect> {
+        let (r0, c0, r1, c1) = union_cell_rect(values, self.blanks)?;
+        Some((r0, c0, self.last_row.map_or(r1, |last| last.max(r1)), c1))
+    }
+}
+
+/// Opcode and data of the records of a BIFF stream, up to one that is cut off.
+fn biff_records(stream: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
+    let mut rest = stream;
+    std::iter::from_fn(move || {
+        let (head, tail) = rest.split_first_chunk::<4>()?;
+        let len = usize::from(le_u16(head, 2)?);
+        let data = tail.get(..len)?;
+        rest = &tail[len..];
+        Some((le_u16(head, 0)?, data))
+    })
+}
+
+fn le_u16(data: &[u8], at: usize) -> Option<u16> {
+    let bytes = data.get(at..)?.first_chunk::<2>()?;
+    Some(u16::from_le_bytes(*bytes))
+}
+
+impl XlsLayout {
+    /// `None` for a workbook older than BIFF8 or one that this reader cannot follow.
+    fn read(bytes: &[u8]) -> Option<Self> {
+        let mut container = read_ole2_cfb_container(bytes).ok()?;
+        let stream = container.entries[container.workbook_dir_id]
+            .stream_data
+            .take()?;
+        let mut sheets = Vec::new();
+        let mut xf_formats = Vec::new();
+        let mut codes: HashMap<u16, String> = HashMap::new();
+        for (idx, (opcode, data)) in biff_records(&stream).enumerate() {
+            match opcode {
+                0x0809 if idx == 0 && le_u16(data, 0)? == 0x0600 => {}
+                _ if idx == 0 => return None,
+                0x000A => break,
+                0x0085 => {
+                    let at = u32::from_le_bytes(*data.first_chunk()?) as usize;
+                    sheets.push((decode_biff8_short_str(data.get(6..)?).ok()?, at));
+                }
+                0x00E0 => xf_formats.push(le_u16(data, 2)?),
+                0x041E => {
+                    let chars = usize::from(le_u16(data, 2)?);
+                    let text = data.get(5..)?;
+                    let code = if data[4] & 1 == 0 {
+                        text.iter().take(chars).map(|&b| char::from(b)).collect()
+                    } else {
+                        let units = text.chunks_exact(2).take(chars);
+                        let units: Vec<u16> = units.filter_map(|unit| le_u16(unit, 0)).collect();
+                        String::from_utf16_lossy(&units)
+                    };
+                    codes.insert(le_u16(data, 0)?, code);
+                }
+                _ => {}
+            }
+        }
+        let styles = xf_formats.iter().map(|id| {
+            let mut format = NumberFormat::default();
+            format.format_id = Some(u32::from(*id));
+            if let Some(code) = codes.get(id) {
+                format.format_code.clone_from(code);
+            }
+            let mut style = Style::default();
+            style.number_format = Some(format);
+            style
+        });
+        let palette = std::iter::once(Style::default()).chain(styles).collect();
+        Some(Self {
+            stream,
+            sheets,
+            palette,
+        })
+    }
+
+    fn sheet(&self, name: &str) -> Option<XlsSheetLayout> {
+        let (_, start) = self.sheets.iter().find(|(sheet, _)| sheet == name)?;
+        let mut styled: Vec<((u32, u32), usize)> = Vec::new();
+        let (mut bounds, mut blanks, mut last_row) = (None, None, None);
+        let mut depth = 0usize;
+        for (opcode, data) in biff_records(self.stream.get(*start..)?) {
+            match opcode {
+                0x0809 => depth += 1,
+                0x000A if depth <= 1 => break,
+                0x000A => depth -= 1,
+                _ => {}
+            }
+            // Records inside an embedded chart are not the worksheet's.
+            if depth != 1 {
+                continue;
+            }
+            // The row, the first column, where the XF numbers start, how far apart they are, and
+            // how many there are: MULRK and MULBLANK hold a row of cells.
+            let (step, count) = match opcode {
+                0x0208 => {
+                    last_row = last_row.max(Some(u32::from(le_u16(data, 0)?)));
+                    continue;
+                }
+                0x0006 | 0x0201 | 0x0203 | 0x027E => (0, 1),
+                0x00BD => (6, data.len().saturating_sub(6) / 6),
+                0x00BE => (2, data.len().saturating_sub(6) / 2),
+                _ => continue,
+            };
+            let (row, first) = (u32::from(le_u16(data, 0)?), u32::from(le_u16(data, 2)?));
+            for (col, k) in (first..).zip(0..count) {
+                let at = Some((row, col, row, col));
+                if matches!(opcode, 0x0201 | 0x00BE) {
+                    blanks = union_cell_rect(blanks, at);
+                    continue;
+                }
+                let style = usize::from(le_u16(data, 4 + k * step)?) + 1;
+                if style < self.palette.len() {
+                    styled.push(((row, col), style));
+                    bounds = union_cell_rect(bounds, at);
+                }
+            }
+        }
+        // Of two records for one cell the last one counts.
+        styled.reverse();
+        styled.sort_by_key(|&(at, _)| at);
+        styled.dedup_by_key(|&mut (at, _)| at);
+        Some(XlsSheetLayout {
+            styles: SheetStyles::Cells {
+                styled,
+                bounds,
+                palette: self.palette.clone(),
+            },
+            blanks,
+            last_row,
+        })
+    }
+}
+
 fn decode_biff8_short_str(data: &[u8]) -> Result<String, String> {
     if data.len() < 2 {
         return Err("truncated BIFF8 short string".to_string());
@@ -5713,7 +6189,7 @@ fn build_fresh_biff8_worksheet(
     let mut max_c = 0u16;
     let mut has_cells = false;
     for (&(r, c), cell) in cells {
-        if matches!(cell, OutCell::Blank | OutCell::Empty) {
+        if matches!(cell, OutCell::Blank) {
             continue;
         }
         has_cells = true;
@@ -5738,6 +6214,7 @@ fn build_fresh_biff8_worksheet(
             col,
             cell,
             default_xf,
+            None,
             custom_fmt_ids,
             xf_map,
             sst_map,
@@ -5747,6 +6224,19 @@ fn build_fresh_biff8_worksheet(
     out
 }
 
+/// The cell style for a number format.
+fn biff8_xf(
+    num_fmt: &NumFmt,
+    custom_fmt_ids: &BTreeMap<String, u16>,
+    xf_map: &BTreeMap<u16, u16>,
+) -> Option<u16> {
+    let ifmt = match num_fmt {
+        NumFmt::Builtin(id) => u16::from(*id),
+        NumFmt::Custom(code) => *custom_fmt_ids.get(code)?,
+    };
+    xf_map.get(&ifmt).copied()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_biff8_outcell(
     out: &mut Vec<u8>,
@@ -5754,23 +6244,19 @@ fn emit_biff8_outcell(
     col: u16,
     cell: &OutCell,
     default_xf: u16,
+    kept_xf: Option<u16>,
     custom_fmt_ids: &BTreeMap<String, u16>,
     xf_map: &BTreeMap<u16, u16>,
     sst_map: &BTreeMap<String, u32>,
 ) {
-    match cell {
-        OutCell::Number { value, num_fmt } => {
-            let xf_idx = match num_fmt {
-                None => default_xf,
-                Some(NumFmt::Builtin(id)) => {
-                    xf_map.get(&u16::from(*id)).copied().unwrap_or(default_xf)
-                }
-                Some(NumFmt::Custom(code)) => custom_fmt_ids
-                    .get(code)
-                    .and_then(|id| xf_map.get(id))
-                    .copied()
-                    .unwrap_or(default_xf),
-            };
+    // As in `.xlsx`: under `keepcellfmt`, only a date takes its own style over an old cell.
+    let keeps = kept_xf.filter(|_| !matches!(cell.num_fmt(), Some(NumFmt::Builtin(14 | 22))));
+    let own = cell.num_fmt().filter(|_| keeps.is_none());
+    let own = own.and_then(|nf| biff8_xf(nf, custom_fmt_ids, xf_map));
+    let default_xf = keeps.unwrap_or(default_xf);
+    let xf_idx = own.unwrap_or(default_xf);
+    match cell.bare() {
+        OutCell::Number { value, .. } => {
             let mut rec = [0u8; 14];
             rec[0..2].copy_from_slice(&r16.to_le_bytes());
             rec[2..4].copy_from_slice(&col.to_le_bytes());
@@ -5783,11 +6269,18 @@ fn emit_biff8_outcell(
             let mut rec = [0u8; 10];
             rec[0..2].copy_from_slice(&r16.to_le_bytes());
             rec[2..4].copy_from_slice(&col.to_le_bytes());
-            rec[4..6].copy_from_slice(&default_xf.to_le_bytes());
+            rec[4..6].copy_from_slice(&xf_idx.to_le_bytes());
             rec[6..10].copy_from_slice(&isst.to_le_bytes());
             push_biff_record(out, 0x00FD, &rec); // LABELSST
         }
-        OutCell::Blank | OutCell::Empty | OutCell::Formula(_) => {}
+        OutCell::Empty | OutCell::Style(_) => {
+            let mut rec = [0u8; 6];
+            rec[0..2].copy_from_slice(&r16.to_le_bytes());
+            rec[2..4].copy_from_slice(&col.to_le_bytes());
+            rec[4..6].copy_from_slice(&xf_idx.to_le_bytes());
+            push_biff_record(out, 0x0201, &rec); // BLANK
+        }
+        OutCell::Blank | OutCell::Formula(_) | OutCell::Styled(..) => {}
     }
 }
 
@@ -5808,7 +6301,7 @@ fn patch_biff8_worksheet_substream(
     xf_map: &BTreeMap<u16, u16>,
     sst_map: &BTreeMap<String, u32>,
     clear_all_cells: bool,
-    keep_cell_fmt: bool,
+    keep_styles: KeepStyles,
     path: &Path,
 ) -> Result<Vec<u8>, SessionError> {
     // 1. In modify mode, refuse overwrites overlapping depth-1 SHRFMLA (0x04BC), ARRAY (0x0221),
@@ -5860,6 +6353,21 @@ fn patch_biff8_worksheet_substream(
     };
 
     let mut existing_xfs: BTreeMap<(u32, u16), u16> = BTreeMap::new();
+    // A cell that only gets a format keeps its record, with another style.
+    let mut styled = BTreeSet::new();
+    let mut restyle = |place: (u32, u16), record: &mut [u8]| {
+        if let Some(OutCell::Style(num_fmt)) = new_cells.get(&place) {
+            styled.insert(place);
+            let xf = num_fmt
+                .as_ref()
+                .and_then(|nf| biff8_xf(nf, custom_fmt_ids, xf_map));
+            if let Some(xf) = xf {
+                record[4..6].copy_from_slice(&xf.to_le_bytes());
+            }
+        }
+    };
+    let is_written =
+        |place| matches!(new_cells.get(&place), Some(cell) if !matches!(cell, OutCell::Style(_)));
     // Each kept record carries its BIFF8 nesting depth (`1` = worksheet, `>= 2` = embedded chart).
     let mut kept: Vec<(usize, u16, Vec<u8>)> =
         Vec::with_capacity(sheet_recs.len() + new_cells.len());
@@ -5933,7 +6441,7 @@ fn patch_biff8_worksheet_substream(
                 let r = u32::from(u16::from_le_bytes([rec.data[0], rec.data[1]]));
                 let c = u16::from_le_bytes([rec.data[2], rec.data[3]]);
                 let ixfe = u16::from_le_bytes([rec.data[4], rec.data[5]]);
-                if new_cells.contains_key(&(r, c)) {
+                if is_written((r, c)) {
                     existing_xfs.insert((r, c), ixfe);
                     if rec.opcode == 0x0006 {
                         skip_next_string = true;
@@ -5941,7 +6449,9 @@ fn patch_biff8_worksheet_substream(
                     continue;
                 }
                 record_coord(r, c);
-                kept.push((1, rec.opcode, rec.data.clone()));
+                let mut data = rec.data.clone();
+                restyle((r, c), &mut data);
+                kept.push((1, rec.opcode, data));
             }
             0x00BD if rec.data.len() >= 12 => {
                 // MULRK: rw(2), colFirst(2), rgrkrec(6*nc), colLast(2)
@@ -5962,7 +6472,7 @@ fn patch_biff8_worksheet_substream(
                         for (k, c) in (c0..=c1).enumerate() {
                             let off = 4 + k * 6;
                             let ixfe = u16::from_le_bytes([rec.data[off], rec.data[off + 1]]);
-                            if new_cells.contains_key(&(r, c)) {
+                            if is_written((r, c)) {
                                 existing_xfs.insert((r, c), ixfe);
                             } else {
                                 record_coord(r, c);
@@ -5970,6 +6480,7 @@ fn patch_biff8_worksheet_substream(
                                 rk[0..2].copy_from_slice(&(r as u16).to_le_bytes());
                                 rk[2..4].copy_from_slice(&c.to_le_bytes());
                                 rk[4..10].copy_from_slice(&rec.data[off..off + 6]);
+                                restyle((r, c), &mut rk);
                                 kept.push((1, 0x027E, rk));
                             }
                         }
@@ -5997,7 +6508,7 @@ fn patch_biff8_worksheet_substream(
                         for (k, c) in (c0..=c1).enumerate() {
                             let off = 4 + k * 2;
                             let ixfe = u16::from_le_bytes([rec.data[off], rec.data[off + 1]]);
-                            if new_cells.contains_key(&(r, c)) {
+                            if is_written((r, c)) {
                                 existing_xfs.insert((r, c), ixfe);
                             } else {
                                 record_coord(r, c);
@@ -6005,6 +6516,7 @@ fn patch_biff8_worksheet_substream(
                                 blk[0..2].copy_from_slice(&(r as u16).to_le_bytes());
                                 blk[2..4].copy_from_slice(&c.to_le_bytes());
                                 blk[4..6].copy_from_slice(&rec.data[off..off + 2]);
+                                restyle((r, c), &mut blk);
                                 kept.push((1, 0x0201, blk));
                             }
                         }
@@ -6020,7 +6532,7 @@ fn patch_biff8_worksheet_substream(
     }
 
     for (&(r, c), cell) in new_cells {
-        if !matches!(cell, OutCell::Blank | OutCell::Empty) {
+        if !matches!(cell, OutCell::Blank) {
             record_coord(r, c);
         }
     }
@@ -6063,17 +6575,19 @@ fn patch_biff8_worksheet_substream(
         push_biff_record(&mut out, *op, data);
     }
     for (&(row, col), cell) in new_cells {
-        let cell_default_xf = if keep_cell_fmt || matches!(cell, OutCell::Text(_)) {
-            existing_xfs.get(&(row, col)).copied().unwrap_or(default_xf)
-        } else {
-            default_xf
-        };
+        if styled.contains(&(row, col)) {
+            continue;
+        }
+        let kept_xf = existing_xfs.get(&(row, col)).copied();
+        let keeps = keep_styles != KeepStyles::No || matches!(cell.bare(), OutCell::Text(_));
+        let cell_default_xf = kept_xf.filter(|_| keeps).unwrap_or(default_xf);
         emit_biff8_outcell(
             &mut out,
             row as u16,
             col,
             cell,
             cell_default_xf,
+            kept_xf.filter(|_| keep_styles == KeepStyles::KeepCellFmt),
             custom_fmt_ids,
             xf_map,
             sst_map,
@@ -6101,7 +6615,7 @@ fn modify_existing_biff8_xls(
     sheet_name: &str,
     new_cells: &SheetCells,
     replace_sheet: bool,
-    keep_cell_fmt: bool,
+    keep_styles: KeepStyles,
 ) -> Result<Vec<u8>, SessionError> {
     const MAX_XLS_ROWS: u32 = 65_536;
     const MAX_XLS_COLS: u16 = 256;
@@ -6115,7 +6629,7 @@ fn modify_existing_biff8_xls(
                 ),
             ));
         }
-        if matches!(cell, OutCell::Formula(_)) {
+        if matches!(cell.bare(), OutCell::Formula(_)) {
             return Err(SessionError::not_implemented(
                 "putexcel formula() to legacy .xls is not implemented",
             ));
@@ -6274,7 +6788,7 @@ fn modify_existing_biff8_xls(
 
     // Append new strings needed by `new_cells` without shifting any existing SST index.
     for cell in new_cells.values() {
-        if let OutCell::Text(s) = cell {
+        if let OutCell::Text(s) = cell.bare() {
             sst_total_refs = sst_total_refs.saturating_add(1);
             if !sst_plain_map.contains_key(s) {
                 let idx = sst_entries.len() as u32;
@@ -6313,12 +6827,9 @@ fn modify_existing_biff8_xls(
     let mut new_custom_fmts: Vec<(u16, String)> = Vec::new();
     let mut custom_fmt_ids: BTreeMap<String, u16> = BTreeMap::new();
     let mut new_xf_ifmts: Vec<u16> = vec![0]; // `default_xf` itself
-    let mut xf_map: BTreeMap<u16, u16> = BTreeMap::new();
+    let mut xf_map: BTreeMap<u16, u16> = BTreeMap::from([(0, default_xf)]);
     for cell in new_cells.values() {
-        if let OutCell::Number {
-            num_fmt: Some(nf), ..
-        } = cell
-        {
+        if let Some(nf) = cell.num_fmt() {
             let ifmt = match nf {
                 NumFmt::Builtin(id) => u16::from(*id),
                 NumFmt::Custom(code) => {
@@ -6334,11 +6845,11 @@ fn modify_existing_biff8_xls(
                     }
                 }
             };
-            if ifmt != 0 && !xf_map.contains_key(&ifmt) {
+            if let Entry::Vacant(free) = xf_map.entry(ifmt) {
                 let xf_idx = existing_xf_count
                     .checked_add(new_xf_ifmts.len() as u16)
                     .ok_or_else(|| unsafe_to_modify(path, "XF table overflow"))?;
-                xf_map.insert(ifmt, xf_idx);
+                free.insert(xf_idx);
                 new_xf_ifmts.push(ifmt);
             }
         }
@@ -6359,7 +6870,7 @@ fn modify_existing_biff8_xls(
                 &xf_map,
                 &sst_plain_map,
                 replace_sheet,
-                keep_cell_fmt,
+                keep_styles,
                 path,
             )?);
         } else {
@@ -6509,26 +7020,12 @@ fn modify_existing_workbook_for_path(
     sheet_name: &str,
     cells: &SheetCells,
     replace_sheet: bool,
-    keep_cell_fmt: bool,
+    keep_styles: KeepStyles,
 ) -> Result<Vec<u8>, SessionError> {
     if is_xls_path(path) {
-        modify_existing_biff8_xls(
-            session,
-            path,
-            sheet_name,
-            cells,
-            replace_sheet,
-            keep_cell_fmt,
-        )
+        modify_existing_biff8_xls(session, path, sheet_name, cells, replace_sheet, keep_styles)
     } else {
-        modify_existing_workbook(
-            session,
-            path,
-            sheet_name,
-            cells,
-            replace_sheet,
-            keep_cell_fmt,
-        )
+        modify_existing_workbook(session, path, sheet_name, cells, replace_sheet, keep_styles)
     }
 }
 
@@ -6591,7 +7088,7 @@ pub fn exec_export_excel(session: &mut StataSession, rest: &str) -> Result<(), S
         return Err(SessionError::syntax("export excel requires a filename"));
     }
 
-    let var_names = resolve_varlist(session.dataset(), &varlist_raw, true)?;
+    let var_names = resolve_exported_vars(session.dataset(), &varlist_raw)?;
     if !has_using {
         return Err(SessionError::runtime(
             101,
@@ -6677,7 +7174,11 @@ pub fn exec_export_excel(session: &mut StataSession, rest: &str) -> Result<(), S
             &sheet_name,
             &new_cells,
             replace_sheet,
-            opts.keepcellfmt,
+            if opts.keepcellfmt {
+                KeepStyles::KeepCellFmt
+            } else {
+                KeepStyles::No
+            },
         )?
     } else if is_xls_path(&path) {
         let new_cells = export_cells(session, &var_names, &mask, &opts, false)?;
@@ -6754,7 +7255,14 @@ pub(crate) fn write_collect_table_to_xlsx(
     }
 
     let bytes = if modify && !replace && session.fs_exists(path) {
-        modify_existing_workbook_for_path(session, path, sheet_name, &cells, sheet_replace, false)?
+        modify_existing_workbook_for_path(
+            session,
+            path,
+            sheet_name,
+            &cells,
+            sheet_replace,
+            KeepStyles::No,
+        )?
     } else {
         write_workbook_for_path(path, &[(sheet_name.to_string(), cells)])?
     };
@@ -6808,7 +7316,14 @@ pub(crate) fn write_collect_grid_to_xlsx(
         }
     }
     let bytes = if modify && !replace && session.fs_exists(path) {
-        modify_existing_workbook_for_path(session, path, sheet_name, &cells, sheet_replace, false)?
+        modify_existing_workbook_for_path(
+            session,
+            path,
+            sheet_name,
+            &cells,
+            sheet_replace,
+            KeepStyles::No,
+        )?
     } else {
         write_workbook_for_path(path, &[(sheet_name.to_string(), cells)])?
     };
@@ -6827,33 +7342,58 @@ pub struct PutExcelTarget {
     pub replace_file_pending: bool,
     pub replace_sheet_pending: bool,
     pub open_mode: bool,
+    /// Under `open`, the first statement decides this, until one resets a cell.
+    open_styles: Option<KeepStyles>,
+    /// `putexcel set, keepcellformat` before version 14.1.
+    keepcellformat: bool,
     buffered_cells: BTreeMap<(u32, u16), OutCell>,
 }
 
-/// Resolve a Stata `putexcel ..., nformat(...)` specification into a builtin Excel format ID
-/// where standard Stata aliases apply, falling back to a custom format code.
+/// The number format that `putexcel, nformat()` means: one of the names of Stata, which are in lower
+/// case only, or else a format code (black-box Stata 19.5).
 fn resolve_putexcel_nformat(raw: &str) -> NumFmt {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "general" => NumFmt::Builtin(0),
-        "number" => NumFmt::Builtin(1),
-        "number_d2" => NumFmt::Builtin(2),
-        "number_sep" => NumFmt::Builtin(3),
-        "number_sep_d2" => NumFmt::Builtin(4),
-        "currency_negbra" => NumFmt::Builtin(5),
-        "currency_negbrared" => NumFmt::Builtin(6),
-        "currency_d2_negbra" => NumFmt::Builtin(7),
-        "currency_d2_negbrared" => NumFmt::Builtin(8),
-        "percent" => NumFmt::Builtin(9),
-        "percent_d2" => NumFmt::Builtin(10),
-        "scientific_d2" => NumFmt::Builtin(11),
-        "fraction_onedig" => NumFmt::Builtin(12),
-        "fraction_twodig" => NumFmt::Builtin(13),
-        "date" | "date_d_mon_yy" => NumFmt::Builtin(14),
-        "account" => NumFmt::Builtin(41),
-        "accountcurr" => NumFmt::Builtin(42),
-        "account_d2" => NumFmt::Builtin(43),
-        "accountcurr_d2" => NumFmt::Builtin(44),
-        _ => NumFmt::Custom(raw.trim().to_string()),
+    const NAMES: [(&str, u8); 36] = [
+        ("general", 0),
+        ("General", 0),
+        ("number", 1),
+        ("number_d2", 2),
+        ("number_sep", 3),
+        ("number_sep_d2", 4),
+        ("currency_negbra", 5),
+        ("currency_negbrared", 6),
+        ("currency_d2_negbra", 7),
+        ("currency_d2_negbrared", 8),
+        ("percent", 9),
+        ("percent_d2", 10),
+        ("scientific_d2", 11),
+        ("fraction_onedig", 12),
+        ("fraction_twodig", 13),
+        ("date", 14),
+        ("date_d_mon_yy", 15),
+        ("date_d_mon", 16),
+        ("date_mon_yy", 17),
+        ("time_hmm_am", 18),
+        ("time_hmmss_am", 19),
+        ("time_hmm", 20),
+        ("time_hmmss", 21),
+        ("date_time", 22),
+        ("number_sep_negbra", 37),
+        ("number_sep_negbrared", 38),
+        ("number_d2_sep_negbra", 39),
+        ("number_d2_sep_negbrared", 40),
+        ("account", 41),
+        ("accountcur", 42),
+        ("account_d2", 43),
+        ("account_d2_cur", 44),
+        ("time_mmss", 45),
+        ("time_h0mmss", 46),
+        ("time_mmss0", 47),
+        ("text", 49),
+    ];
+    let code = raw.trim();
+    match NAMES.iter().find(|(name, _)| *name == code) {
+        Some((_, id)) => NumFmt::Builtin(*id),
+        None => NumFmt::Custom(code.to_string()),
     }
 }
 
@@ -7122,7 +7662,15 @@ fn eval_putexcel_rhs(
         .and_then(|_| trimmed.get(8..trimmed.len().saturating_sub(1)))
         && trimmed.ends_with(')')
     {
-        let text = unquote_stata_string(inner.trim())?;
+        let inner = inner.trim();
+        if inner.is_empty() {
+            return Err(SessionError::syntax("formula() needs a formula"));
+        }
+        // `formula(="a")` ends with a quote that none opens.
+        let text = match starts_quote(inner) {
+            true => unquote_stata_string(inner)?,
+            false => inner.to_string(),
+        };
         cells.insert((start_row, start_col), OutCell::Formula(text));
         return Ok(());
     }
@@ -7188,6 +7736,9 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     }
     let first_tok = trimmed.split_whitespace().next().unwrap_or("");
     let rest_after_first = trimmed[first_tok.len()..].trim();
+    // Black-box Stata 19.5: before version 14.1, only `keepcellformat` keeps the formats of cells.
+    let is_old = session.version_num() < 14.1;
+    let mut keepcellformat = false;
 
     if first_tok == "clear" {
         if !rest_after_first.is_empty() {
@@ -7225,7 +7776,7 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
                     &target.sheet,
                     &target.buffered_cells,
                     target.replace_sheet_pending,
-                    false,
+                    target.open_styles.unwrap_or(KeepStyles::Unformatted),
                 )?
             } else {
                 write_workbook_for_path(
@@ -7239,6 +7790,7 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
                 t.open_mode = false;
                 t.replace_file_pending = false;
                 t.replace_sheet_pending = false;
+                t.open_styles = None;
                 t.buffered_cells.clear();
             }
         }
@@ -7289,7 +7841,7 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
                 "replace" => replace = true,
                 "modify" | "mod" => modify = true,
                 "open" => open_mode = true,
-                "keepcellformat" => {}
+                "keepcellformat" if is_old && opt.arg.is_none() => keepcellformat = true,
                 "sh" | "she" | "shee" | "sheet" => {
                     let arg = opt.arg.as_deref().unwrap_or("");
                     let (sname, smode) = split_sheet_arg(arg);
@@ -7337,6 +7889,8 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
             replace_file_pending,
             replace_sheet_pending: !replace_file_pending && replace_sheet,
             open_mode,
+            open_styles: None,
+            keepcellformat,
             buffered_cells: BTreeMap::new(),
         });
         return Ok(());
@@ -7362,6 +7916,7 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     let mut opt_colnames = false;
     let mut opt_nformat: Option<String> = None;
     let mut has_fmt_opt = false;
+    let mut keep_styles = KeepStyles::Unformatted;
     for opt in parse_options(opts_raw)? {
         let l = opt.name.to_ascii_lowercase();
         match l.as_str() {
@@ -7397,10 +7952,11 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
             // Visual cell-formatting options accepted without failing.
             "bold" | "italic" | "underline" | "strikeout" | "font" | "fpattern" | "border"
             | "hcenter" | "vcenter" | "left" | "right" | "top" | "bottom" | "txtwrap"
-            | "txtindent" | "txtrotate" | "shrinkfit" | "merge" | "overwritefmt"
-            | "keepcellformat" => {
+            | "txtindent" | "txtrotate" | "shrinkfit" | "merge" => {
                 has_fmt_opt = true;
             }
+            "overwritefmt" => keep_styles = KeepStyles::No,
+            "keepcellformat" if is_old && opt.arg.is_none() => keepcellformat = true,
             _ => {
                 return Err(SessionError::syntax(format!(
                     "option {} not allowed on putexcel",
@@ -7410,6 +7966,12 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         }
     }
 
+    let resets = has_fmt_opt && keep_styles == KeepStyles::No;
+    let target = session.putexcel_target();
+    let set_keeps = legacy_using.is_none() && target.is_some_and(|target| target.keepcellformat);
+    if is_old && !keepcellformat && !set_keeps {
+        keep_styles = KeepStyles::No;
+    }
     if legacy_replace && legacy_modify {
         return Err(SessionError::syntax(
             "options modify and replace may not be combined",
@@ -7446,7 +8008,14 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
             ));
         };
 
+    let mut num_fmt = opt_nformat.as_deref().map(resolve_putexcel_nformat);
+    // Black-box Stata 19.5: `overwritefmt` beside a formatting option resets the cell, also in the
+    // middle of an `open` session, where formats count from then on.
+    if resets {
+        num_fmt.get_or_insert(NumFmt::Builtin(0));
+    }
     let assignments = parse_putexcel_assignments(main_clean)?;
+    let mut new_cells = SheetCells::new();
     if assignments.is_empty() {
         // Range-only formatting (`putexcel A1:C5, bold`) is only valid when formatting options
         // are provided and every target token is a valid cell or cell-range reference.
@@ -7454,17 +8023,21 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         let mut all_valid_refs = !rest.is_empty();
         while all_valid_refs && !rest.is_empty() {
             let end = putexcel_target_end(rest, 0);
-            all_valid_refs = parse_putexcel_target(&rest[..end]).is_some();
+            let target = parse_putexcel_target(&rest[..end]);
+            all_valid_refs = target.is_some();
+            if let Some(((r1, c1), last_cell)) = target {
+                let (r2, c2) = last_cell.unwrap_or((r1, c1));
+                let places = (r1..=r2).flat_map(|r| (c1..=c2).map(move |c| (r, c as u16)));
+                new_cells.extend(places.map(|place| (place, OutCell::Style(num_fmt.clone()))));
+            }
             rest = rest[end..].trim_start();
         }
-        if has_fmt_opt && all_valid_refs {
-            return Ok(());
+        if !has_fmt_opt || !all_valid_refs {
+            return Err(SessionError::syntax(format!(
+                "invalid putexcel syntax `{trimmed}`"
+            )));
         }
-        return Err(SessionError::syntax(format!(
-            "invalid putexcel syntax `{trimmed}`"
-        )));
     }
-    let mut new_cells = SheetCells::new();
     for (cell_ref, rhs) in &assignments {
         let Some(((r1, c1), last_cell)) = parse_putexcel_target(cell_ref) else {
             return Err(SessionError::runtime(
@@ -7495,13 +8068,18 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
                 }
             }
         }
-        if let Some(ref nf) = opt_nformat {
-            let resolved = resolve_putexcel_nformat(nf);
-            for cell in single_cells.values_mut() {
-                if let OutCell::Number { num_fmt, .. } = cell {
-                    *num_fmt = Some(resolved.clone());
-                }
-            }
+        for cell in single_cells.values_mut() {
+            // A missing value empties the cell.
+            let content = match std::mem::replace(cell, OutCell::Empty) {
+                OutCell::Blank => OutCell::Empty,
+                content => content,
+            };
+            *cell = OutCell::from_parts(Some(content), num_fmt.clone());
+        }
+        // The corner beside the names of a matrix only gets the format.
+        if has_fmt_opt && opt_rownames && opt_colnames {
+            let corner = single_cells.entry((r1, c1 as u16));
+            corner.or_insert(OutCell::Style(num_fmt.clone()));
         }
         new_cells.extend(single_cells);
     }
@@ -7519,7 +8097,16 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
             check_excel_workbook(session, &path)?;
         }
         if let Some(t) = session.putexcel_target_mut() {
-            t.buffered_cells.extend(new_cells);
+            if has_fmt_opt && (resets || t.open_styles.is_none()) {
+                t.open_styles = Some(KeepStyles::Unformatted);
+            }
+            let keep_styles = *t.open_styles.get_or_insert(keep_styles);
+            for (place, cell) in new_cells {
+                let buffered = t.buffered_cells.entry(place);
+                buffered
+                    .or_insert(OutCell::Style(None))
+                    .write(cell, keep_styles);
+            }
         }
         return Ok(());
     }
@@ -7532,7 +8119,14 @@ pub fn exec_putexcel(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     }
     let exists = session.fs_exists(&path);
     let bytes = if exists && !replace_file {
-        modify_existing_workbook_for_path(session, &path, &sheet, &new_cells, replace_sheet, false)?
+        modify_existing_workbook_for_path(
+            session,
+            &path,
+            &sheet,
+            &new_cells,
+            replace_sheet,
+            keep_styles,
+        )?
     } else {
         write_workbook_for_path(&path, &[(sheet.clone(), new_cells)])?
     };
@@ -7593,20 +8187,29 @@ mod tests {
         assert_eq!(sanitize_header("  spaced  "), "spaced");
         assert_eq!(sanitize_header("Été"), "Été");
         assert_eq!(sanitize_header("123abc"), "abc");
-        assert!(is_reserved_name("in"));
-        assert!(is_reserved_name("str10"));
-        assert!(!is_reserved_name("strong"));
+        assert!(is_refused_name("in"));
+        assert!(is_refused_name("str10"));
+        assert!(!is_refused_name("strong"));
     }
 
     #[test]
     fn custom_number_formats_are_classified() {
-        assert_eq!(classify_custom_date_format("yyyy-mm-dd"), Some("%td"));
-        assert_eq!(classify_custom_date_format("hh:mm"), Some("%tcHH:MM:SS"));
+        assert_eq!(
+            classify_custom_date_format("yyyy-mm-dd"),
+            Some((DateKind::Date, "%td"))
+        );
+        assert_eq!(
+            classify_custom_date_format("hh:mm"),
+            Some((DateKind::Time, "%tcHH:MM:SS"))
+        );
         assert_eq!(
             classify_custom_date_format("yyyy-mm-dd hh:mm:ss"),
-            Some("%tc")
+            Some((DateKind::DateTime, "%tc"))
         );
-        assert_eq!(classify_custom_date_format("[h]:mm:ss"), Some("%tc"));
+        assert_eq!(
+            classify_custom_date_format("[h]:mm:ss"),
+            Some((DateKind::Time, "%tc"))
+        );
         assert_eq!(classify_custom_date_format("0.00"), None);
         assert_eq!(classify_custom_date_format("\"day\" 0"), None);
     }
@@ -8074,7 +8677,8 @@ mod modify_tests {
                 let rows = data.rows.iter().map(|(&r, row)| (r, columns(row)));
                 rows.collect::<BTreeMap<_, _>>()
             });
-            assert_eq!(sheet_data_columns(&pkg, part, xml), kept, "{xml}");
+            let found = sheet_data_columns(&pkg, part, xml).map(|(rows, _)| rows);
+            assert_eq!(found, kept, "{xml}");
             *(if kept.is_some() {
                 &mut agreed
             } else {

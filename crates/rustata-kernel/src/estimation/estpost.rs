@@ -13,7 +13,9 @@ use crate::commands::{
 };
 use crate::dataset::{ColumnData, StataDataset, StataNum, StataValue, StataVariable};
 use crate::estimation::pairwise::{numbers_of_columns, sums_of_pairs, sums_side_by_side};
-use crate::estimation::sample::{WeightKind, extract_weight_clause};
+use crate::estimation::sample::{
+    WeightKind, extract_weight_clause, extract_weight_clause_with_default,
+};
 use crate::runtime::expr::{Expr, eval_expr, parse_expr};
 use crate::session::{
     MatrixCell, SessionError, StataMatrix, StataMissing, StataScalar, StataSession,
@@ -1288,8 +1290,21 @@ fn estpost_prtest(session: &mut StataSession, rest: &str) -> Result<(), SessionE
         cols.push(var.data());
     }
 
-    let is_second = two_groups(ds, &by_name, &mut mask)?;
+    let refused = |rc, what: String| Err(SessionError::runtime(rc, what));
+    let no_rows = |mask: &[bool]| !mask.contains(&true);
+    if no_rows(&mask) {
+        return refused(2000, "no observations".to_string());
+    }
+    let Ok(is_second) = two_groups(ds, &by_name, &mut mask) else {
+        return refused(
+            450,
+            format!("more or fewer than 2 groups found in {by_name}"),
+        );
+    };
     unselect_empty_rows(&cols, listwise, &mut mask);
+    if no_rows(&mask) {
+        return refused(2000, "no observations".to_string());
+    }
 
     let n_sample = mask.iter().filter(|&&m| m).count() as f64;
     let stripes: Vec<(String, String)> = vars.iter().map(|v| (String::new(), v.clone())).collect();
@@ -1318,18 +1333,16 @@ fn estpost_prtest(session: &mut StataSession, rest: &str) -> Result<(), SessionE
         vn1.push(Some(n1));
         vn2.push(Some(n2));
         vcnt.push(Some(n1 + n2));
-        if g1.is_empty() || g2.is_empty() {
-            vp1.push(None);
-            vp2.push(None);
-            vb.push(None);
-            vse.push(None);
-            vse0.push(None);
-            vz.push(None);
-            vpl.push(None);
-            vp.push(None);
-            vpu.push(None);
-            continue;
+        // `prtest` has no result for such a variable, and `estpost` stops as `prtest` does.
+        let ones = g1.iter().chain(&g2).filter(|&&x| x == 1.0).count() as f64;
+        let name = &vars[vi];
+        if ones == 0.0 || ones == n1 + n2 {
+            return refused(450, format!("{name} does not take both values 0 and 1"));
         }
+        if g1.is_empty() || g2.is_empty() {
+            return refused(450, format!("{name} has values in one group only"));
+        }
+        crate::commands::nonparam::refuse_single_row(n1)?;
         let p1 = g1.iter().sum::<f64>() / n1;
         let p2 = g2.iter().sum::<f64>() / n2;
         let diff = p1 - p2;
@@ -1668,7 +1681,7 @@ fn estpost_tabulate(session: &mut StataSession, rest: &str) -> Result<(), Sessio
             }
         }
     }
-    let (body, weight) = extract_weight_clause(main_raw)?;
+    let (body, weight) = extract_weight_clause_with_default(main_raw, WeightKind::Frequency)?;
     let (varlist_raw, if_expr, in_range) = extract_if_in(&body)?;
     let vars = resolve_varlist(session.dataset(), varlist_raw.trim(), false)?;
     if vars.is_empty() {
@@ -1797,6 +1810,11 @@ fn estpost_tabulate(session: &mut StataSession, rest: &str) -> Result<(), Sessio
         if rows.is_empty() {
             return Err(SessionError::runtime(2000, "no observations"));
         }
+        if first_twoway_opt.is_some()
+            && let Some(error) = kind.and_then(crate::commands::vars_egen::weight_without_tests)
+        {
+            return Err(error);
+        }
         let n_unweighted = rows.len() as f64;
         let raw_wsum: f64 = rows.iter().map(|&row| weights[row]).sum();
         let w_scale = if kind == Some(WeightKind::Analytic) {
@@ -1825,14 +1843,6 @@ fn estpost_tabulate(session: &mut StataSession, rest: &str) -> Result<(), Sessio
         // Compute requested two-way association / independence tests before mutating `e()`.
         let mut test_scalars: Vec<(&'static str, f64)> = Vec::new();
         if want_exact {
-            if matches!(
-                kind,
-                Some(WeightKind::Analytic) | Some(WeightKind::Importance)
-            ) {
-                return Err(SessionError::syntax(
-                    "exact not allowed with aweights/iweights",
-                ));
-            }
             if r_count > 2 || c_count > 2 {
                 return Err(SessionError::not_implemented(
                     "estpost tabulate, exact on tables larger than 2x2",

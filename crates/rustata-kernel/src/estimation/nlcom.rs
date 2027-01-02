@@ -5,8 +5,8 @@
 //! (every math function) evaluates the combination. The gradient is taken numerically with
 //! Richardson-extrapolated central differences; `V = G e(V) G'`.
 //!
-//! Black-box Stata 19.5 posting: `r(b)`, `r(V)`, `r(table)` (z statistics unless `df()` is given), `r(N)` and
-//! `r(level)`; unnamed expressions are `_nl_1`, `_nl_2`, ...; `post` replaces `e()` with
+//! Black-box Stata 19.5 posting: `r(b)`, `r(V)`, `r(table)` (z statistics unless `df()` is given or
+//! the version is below 13 and the model has `e(df_r)`), `r(N)` and `r(level)`; unnamed expressions are `_nl_1`, `_nl_2`, ...; `post` replaces `e()` with
 //! `e(cmd) = "nlcom"` (`e(b)`, `e(V)`, `e(N)`, `e(rank)`, `e(depvar)`, `e(predict)`).
 
 use std::collections::BTreeMap;
@@ -24,8 +24,6 @@ struct NlTerm {
     name: String,
     /// Expression as written (for display).
     text: String,
-    /// Expression with coefficient references replaced by `scalar(<temp>)`.
-    rewritten: String,
 }
 
 fn is_ident_char(c: char) -> bool {
@@ -214,7 +212,7 @@ fn top_level_colon(text: &str) -> Option<usize> {
 
 fn eval_at(
     session: &mut StataSession,
-    term: &NlTerm,
+    term: &str,
     prefix: &str,
     b: &[f64],
     used: &[usize],
@@ -222,39 +220,65 @@ fn eval_at(
     for &j in used {
         session.set_scalar(format!("{prefix}{j}"), StataScalar::from_f64(b[j]));
     }
-    match crate::runtime::expr::eval_scalar_expr(session, &term.rewritten)? {
+    match crate::runtime::expr::eval_scalar_expr(session, term)? {
         StataScalar::Float(v) if v.is_finite() => Ok(v),
         StataScalar::String(_) => Err(SessionError::type_mismatch("type mismatch")),
         _ => Ok(f64::NAN),
     }
 }
 
-/// Derivative of `term` with respect to `b[j]` (Richardson-extrapolated central differences).
+/// Derivative of `term`, with the value `value`, with respect to `b[j]` (Richardson-extrapolated
+/// central differences), or NaN. The first step counts at once where its levels agree. Else `term`
+/// bends or ends within it (`1/_b[x]` of a slope of 1e-6, `1/(1 - _b[x])` of one near 1), and the
+/// step with the smallest error counts, of those whose levels agree to 0.1% or within rounding.
+/// No step counts that does not see `term` near `b[j]`: across a pole or a narrow peak, `value` is
+/// as far from the values on both sides with a quarter of the step.
 fn derivative(
     session: &mut StataSession,
-    term: &NlTerm,
+    (term, value): (&str, f64),
     prefix: &str,
     b: &[f64],
     used: &[usize],
     j: usize,
 ) -> Result<f64, SessionError> {
-    let h = 1e-3 * b[j].abs().max(1e-2);
-    let mut central = |step: f64| -> Result<f64, SessionError> {
+    // The slope, the size of the values and how far they are from `value`.
+    let mut central = |step: f64| -> Result<(f64, f64, f64), SessionError> {
         let mut up = b.to_vec();
         let mut dn = b.to_vec();
         up[j] += step;
         dn[j] -= step;
         let fu = eval_at(session, term, prefix, &up, used)?;
         let fd = eval_at(session, term, prefix, &dn, used)?;
-        Ok((fu - fd) / (2.0 * step))
+        let size = fu.abs().max(fd.abs()).max(value.abs());
+        let bend = ((fu - value) + (fd - value)).abs();
+        Ok(((fu - fd) / (2.0 * step), size, bend))
     };
-    let d1 = central(h)?;
-    let d2 = central(h / 2.0)?;
-    let d3 = central(h / 4.0)?;
-    // Two Richardson levels: O(h^6).
-    let r1 = (4.0 * d2 - d1) / 3.0;
-    let r2 = (4.0 * d3 - d2) / 3.0;
-    Ok((16.0 * r2 - r1) / 15.0)
+    let first = 1e-3 * b[j].abs().max(1e-2);
+    let shortest = (4.0 * f64::EPSILON * b[j].abs()).max(1e-30);
+    let (mut h, mut best, mut error) = (first, f64::NAN, f64::INFINITY);
+    loop {
+        let (d1, size, bend) = central(h)?;
+        let (d2, ..) = central(h / 2.0)?;
+        let (d3, _, closer) = central(h / 4.0)?;
+        // Two Richardson levels: O(h^6).
+        let r1 = (4.0 * d2 - d1) / 3.0;
+        let r2 = (4.0 * d3 - d2) / 3.0;
+        let (slope, gap) = ((16.0 * r2 - r1) / 15.0, (r2 - r1).abs());
+        let rounding = 1e-14 * size / h;
+        let seen = closer <= (0.7 * bend).max(1e-10 * size);
+        if h == first && seen && gap <= rounding.max(1e-5 * slope.abs()) {
+            return Ok(slope);
+        }
+        let agree = seen && gap <= rounding.max(1e-3 * slope.abs());
+        if agree && gap.max(rounding) < error {
+            (best, error) = (slope, gap.max(rounding));
+        }
+        // `b[j]` plus or minus a power of two is exact.
+        h = (h / 8.0).log2().floor().exp2();
+        if error <= 1e-10 * best.abs() || h < shortest {
+            return Ok(best);
+        }
+    }
 }
 
 /// Expand `invlogit(a)` to `(1/(1+exp(-(a))))` and `logit(a)` to `ln((a)/(1-(a)))`, which the
@@ -310,12 +334,99 @@ fn expand_logit_functions(text: &str) -> String {
     out
 }
 
+/// `e(df_r)` as `nlcom` and `predictnl` use it below version 13. Black-box Stata 19.5: from version
+/// 13 on they are based on the normal distribution after every model.
+pub(crate) fn old_model_df(session: &StataSession) -> Option<&StataScalar> {
+    let df = session.e_returns().get_scalar("df_r");
+    df.filter(|_| session.version_num() < 13.0)
+}
+
+/// The degrees of freedom of a t distribution. Black-box Stata 19.5: a missing or negative
+/// `e(df_r)` leaves the normal one, and with zero there are no p-values and limits.
+pub(crate) fn usable_df(df: &StataScalar) -> Option<f64> {
+    match df {
+        StataScalar::Float(df) if *df >= 0.0 => Some(*df),
+        _ => None,
+    }
+}
+
+/// The active `e(b)` and `e(V)` with their names, missing cells as zeros.
+pub(super) struct Posted {
+    pub stripes: Vec<(String, String)>,
+    pub b: Vec<f64>,
+    pub v: Vec<f64>,
+}
+
+pub(super) fn posted(session: &StataSession) -> Result<Posted, SessionError> {
+    let matrix = |name| {
+        let found = session.e_returns().get_matrix(name);
+        found.ok_or_else(|| SessionError::runtime(301, "last estimates not found"))
+    };
+    let (bmat, vmat) = (matrix("b")?, matrix("V")?);
+    let cell = |c: &MatrixCell| match c {
+        MatrixCell::Finite(v) => *v,
+        MatrixCell::Missing(_) => 0.0,
+    };
+    let b: Vec<f64> = bmat.values.iter().map(cell).collect();
+    let v: Vec<f64> = vmat.values.iter().map(cell).collect();
+    if v.len() != b.len() * b.len() {
+        return Err(SessionError::runtime(503, "conformability error"));
+    }
+    let stripes = bmat.col_stripes.clone();
+    Ok(Posted { stripes, b, v })
+}
+
+/// The values of expressions in the coefficients, and a row of derivatives for each. `missing` is
+/// the error for the expression at a place without a value or a derivative.
+pub(super) fn values_and_gradients(
+    session: &mut StataSession,
+    fit: &Posted,
+    texts: &[String],
+    missing: &dyn Fn(usize) -> SessionError,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>), SessionError> {
+    let k = fit.b.len();
+    let se: Vec<f64> = (0..k).map(|j| fit.v[j * k + j].max(0.0).sqrt()).collect();
+    let prefix = "__nlcom_b";
+    let mut terms = Vec::with_capacity(texts.len());
+    for text in texts {
+        let mut used = Vec::new();
+        let rewritten = rewrite_refs(text, &fit.stripes, &se, prefix, &mut used)?;
+        terms.push((expand_logit_functions(&rewritten), used));
+    }
+    // Always drop the temporary scalars afterwards.
+    let outcome = (|| {
+        let mut values = Vec::with_capacity(terms.len());
+        let mut grads = Vec::with_capacity(terms.len());
+        for (at, (term, used)) in terms.iter().enumerate() {
+            let value = eval_at(session, term, prefix, &fit.b, used)?;
+            if !value.is_finite() {
+                return Err(missing(at));
+            }
+            let mut g = vec![0.0; k];
+            for &j in used {
+                g[j] = derivative(session, (term, value), prefix, &fit.b, used, j)?;
+            }
+            if g.iter().any(|slope| !slope.is_finite()) {
+                return Err(missing(at));
+            }
+            values.push(value);
+            grads.push(g);
+        }
+        Ok((values, grads))
+    })();
+    for j in terms.iter().flat_map(|(_, used)| used) {
+        session.remove_scalar(&format!("{prefix}{j}"));
+    }
+    outcome
+}
+
 /// Execute `nlcom (name: exp) ... [, post level(#) iterate(#) noheader]`.
 pub fn exec_nlcom(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
     let (main, opts_text) = split_options(rest);
     let mut level = crate::runtime::ado_spine::confidence_level(session);
     let mut post = false;
     let mut df = None;
+    let mut uses_model_df = true;
     let mut display = DisplayOptions::default();
     for opt in parse_options(opts_text)? {
         let lower = opt.name.to_ascii_lowercase();
@@ -334,6 +445,7 @@ pub fn exec_nlcom(session: &mut StataSession, rest: &str) -> Result<(), SessionE
             "df" => {
                 let arg = opt.arg.as_deref().map(str::trim);
                 let arg = arg.ok_or_else(|| SessionError::option_not_allowed("df"))?;
+                uses_model_df &= arg.is_empty();
                 if !matches!(arg, "" | ".") {
                     let number = arg.parse::<f64>().ok().filter(|v| v.is_finite());
                     let number =
@@ -350,33 +462,17 @@ pub fn exec_nlcom(session: &mut StataSession, rest: &str) -> Result<(), SessionE
         }
     }
     let e = session.e_returns().clone();
-    let bmat = e
-        .get_matrix("b")
-        .ok_or_else(|| SessionError::runtime(301, "last estimates not found"))?;
-    let vmat = e
-        .get_matrix("V")
-        .ok_or_else(|| SessionError::runtime(301, "last estimates not found"))?;
-    let stripes = bmat.col_stripes.clone();
-    let k = stripes.len();
-    let cell = |c: &MatrixCell| match c {
-        MatrixCell::Finite(v) => *v,
-        MatrixCell::Missing(_) => 0.0,
-    };
-    let b: Vec<f64> = bmat.values.iter().map(cell).collect();
-    let v: Vec<f64> = vmat.values.iter().map(cell).collect();
-    if v.len() != k * k {
-        return Err(SessionError::runtime(503, "conformability error"));
+    let fit = posted(session)?;
+    let (k, v) = (fit.b.len(), &fit.v);
+    // `r(df_r)`: that of `df()`, or with an old version that of the model.
+    let mut shown_df = df.map(StataScalar::from_f64);
+    if uses_model_df {
+        shown_df = old_model_df(session).cloned();
+        df = shown_df.as_ref().and_then(usable_df);
     }
-    let se: Vec<f64> = (0..k).map(|j| v[j * k + j].max(0.0).sqrt()).collect();
-
-    let prefix = "__nlcom_b";
     let mut terms = Vec::new();
-    let mut useds = Vec::new();
     let mut n_unnamed = 0usize;
     for (name, text) in parse_terms(main)? {
-        let mut used = Vec::new();
-        let rewritten =
-            expand_logit_functions(&rewrite_refs(&text, &stripes, &se, prefix, &mut used)?);
         let name = match name {
             Some(n) => n,
             None => {
@@ -384,41 +480,14 @@ pub fn exec_nlcom(session: &mut StataSession, rest: &str) -> Result<(), SessionE
                 format!("_nl_{n_unnamed}")
             }
         };
-        terms.push(NlTerm {
-            name,
-            text,
-            rewritten,
-        });
-        useds.push(used);
+        terms.push(NlTerm { name, text });
     }
-
-    // Evaluate values and gradients; always drop the temporary scalars afterwards.
-    let mut values = Vec::with_capacity(terms.len());
-    let mut grads = Vec::with_capacity(terms.len());
-    let outcome = (|| -> Result<(), SessionError> {
-        for (term, used) in terms.iter().zip(&useds) {
-            let value = eval_at(session, term, prefix, &b, used)?;
-            if !value.is_finite() {
-                return Err(SessionError::runtime(
-                    498,
-                    format!("expression ({}) evaluates to missing", term.text),
-                ));
-            }
-            let mut g = vec![0.0; k];
-            for &j in used {
-                g[j] = derivative(session, term, prefix, &b, used, j)?;
-            }
-            values.push(value);
-            grads.push(g);
-        }
-        Ok(())
-    })();
-    for used in &useds {
-        for &j in used {
-            session.remove_scalar(&format!("{prefix}{j}"));
-        }
-    }
-    outcome?;
+    let texts: Vec<String> = terms.iter().map(|term| term.text.clone()).collect();
+    let missing = |at: usize| {
+        let text = format!("expression ({}) evaluates to missing", texts[at]);
+        SessionError::runtime(498, text)
+    };
+    let (values, grads) = values_and_gradients(session, &fit, &texts, &missing)?;
 
     let m = terms.len();
     let mut vout = vec![0.0; m * m];
@@ -519,8 +588,8 @@ pub fn exec_nlcom(session: &mut StataSession, rest: &str) -> Result<(), SessionE
     r.clear();
     r.set_scalar("level", StataScalar::from_f64(level));
     r.set_scalar("N", StataScalar::from_f64(n_obs));
-    if let Some(df) = df {
-        r.set_scalar("df_r", StataScalar::from_f64(df));
+    if let Some(df) = shown_df {
+        r.set_scalar("df_r", df);
     }
     r.set_matrix("table", table);
     r.set_matrix(

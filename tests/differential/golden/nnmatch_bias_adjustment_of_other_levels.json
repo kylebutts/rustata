@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "case_id": "nnmatch_bias_adjustment_of_other_levels",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 20,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "t "
+            },
+            {
+              "kind": "str",
+              "value": "t biasadj(x)"
+            },
+            {
+              "kind": "str",
+              "value": "t biasadj(x z) atet"
+            },
+            {
+              "kind": "str",
+              "value": "t biasadj(x) control(1)"
+            },
+            {
+              "kind": "str",
+              "value": "t biasadj(x) control(7)"
+            },
+            {
+              "kind": "str",
+              "value": "t12 "
+            },
+            {
+              "kind": "str",
+              "value": "t12 biasadj(x)"
+            },
+            {
+              "kind": "str",
+              "value": "t12 biasadj(x z) atet"
+            },
+            {
+              "kind": "str",
+              "value": "t12 biasadj(x) control(1)"
+            },
+            {
+              "kind": "str",
+              "value": "t12 biasadj(x) control(7)"
+            },
+            {
+              "kind": "str",
+              "value": "t02 "
+            },
+            {
+              "kind": "str",
+              "value": "t02 biasadj(x)"
+            },
+            {
+              "kind": "str",
+              "value": "t02 biasadj(x z) atet"
+            },
+            {
+              "kind": "str",
+              "value": "t02 biasadj(x) control(1)"
+            },
+            {
+              "kind": "str",
+              "value": "t02 biasadj(x) control(7)"
+            },
+            {
+              "kind": "str",
+              "value": "t3 "
+            },
+            {
+              "kind": "str",
+              "value": "t3 biasadj(x)"
+            },
+            {
+              "kind": "str",
+              "value": "t3 biasadj(x z) atet"
+            },
+            {
+              "kind": "str",
+              "value": "t3 biasadj(x) control(1)"
+            },
+            {
+              "kind": "str",
+              "value": "t3 biasadj(x) control(7)"
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "0 teffects 0.60833"
+            },
+            {
+              "kind": "str",
+              "value": "0 teffects 0.38701"
+            },
+            {
+              "kind": "str",
+              "value": "0 teffects 0.63430"
+            },
+            {
+              "kind": "str",
+              "value": "0 teffects -0.38701"
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "0 teffects 0.60833"
+            },
+            {
+              "kind": "str",
+              "value": "2000 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "2000 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "2000 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "0 teffects 0.60833"
+            },
+            {
+              "kind": "str",
+              "value": "2000 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "2000 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            },
+            {
+              "kind": "str",
+              "value": "459 regress ."
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

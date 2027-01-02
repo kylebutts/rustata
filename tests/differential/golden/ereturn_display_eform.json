@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "case_id": "ereturn_display_eform",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 36,
+      "variables": [
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 473
+          },
+          "label": null,
+          "display_format": "%473s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, count:x count:0b.g count:1.g count:2.g count:_cons: .9334198 1 .9235771 .9612928 3.455543 .0884363 . .1682682 .1729631 .6145295 -.7272217 . -.4363585 -.2194006 6.972492 .4670902 . .6625766 .826338 0 .7752298 . .6462361 .6756177 2.438595 1.123889 . 1.319943 1.367761 4.89658 . . . . . 1.959964 1.959964 1.959964 1.959964 1.959964 1 1 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, count:x count:0b.g count:1.g count:2.g count:_cons: .9334198 1 .9235771 .9612928 3.455543 .0884363 . .1682682 .1729631 .6145295 -.7272217 . -.4363585 -.2194006 6.972492 .4670902 . .6625766 .826338 0 .8266945 . .7312578 .7633316 2.75129 1.053923 . 1.166476 1.210593 4.340064 . . . . . 1.281552 1.281552 1.281552 1.281552 1.281552 1 1 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x i.g plain: -.0689002 -.2247409 .0869405 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, count:x count:_cons: .9375114 3.304618 .0882693 .4521021 -.6853371 8.737141 .4931312 0 .7795313 2.527372 1.127508 4.320893 . . 1.959964 1.959964 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, count:x count:_cons: .9375114 3.304618 .0882693 .4521021 -.6853371 8.737141 .4931312 0 .830948 2.773175 1.057741 3.937905 . . 1.281552 1.281552 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, irr plain: -.0645264 -.2193939 .0903411 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, count:x count:_cons: .9375114 3.304618 .1026764 .3954653 -.5891733 9.988434 .555745 0 .7564022 2.613711 1.161984 4.17816 . . 1.959964 1.959964 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, count:x count:_cons: .9375114 3.304618 .1026764 .3954653 -.5891733 9.988434 .555745 0 .8147433 2.834759 1.078779 3.852356 . . 1.281552 1.281552 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, vce(cluster id) plain: -.0645264 -.2446711 .1156183 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 2 95 | table b se z pvalue ll ul df crit eform, count:x count:_cons /:lnalpha: .938024 3.302375 .1499768 .1061584 .5477243 .1041998 -.5653304 7.202811 . .571849 0 . .7514178 2.385877 .0384266 1.170972 4.570931 .5853499 . . . 1.959964 1.959964 1.959964 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 2 80 | table b se z pvalue ll ul df crit eform, count:x count:_cons /:lnalpha: .938024 3.302375 .1499768 .1061584 .5477243 .1041998 -.5653304 7.202811 . .571849 0 . .8113823 2.670022 .061565 1.084432 4.084491 .3653543 . . . 1.281552 1.281552 1.281552 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "nbreg count x plain: -.0639798 -.2501317 .1221722 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, b:x b:_cons: 1.874608 .4854917 .6498984 .2468085 1.812595 -1.421397 .0698942 .1552013 .9501927 .1792495 3.698361 1.314939 . . 1.959964 1.959964 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, b:x b:_cons: 1.874608 .4854917 .6498984 .2468085 1.812595 -1.421397 .0698942 .1552013 1.202142 .253069 2.923245 .9313751 . . 1.281552 1.281552 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x plain: .6283996 .0581536 1.198646 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, b:x b:_cons: 1.874608 .4854917 .6498984 .2468085 1.812595 -1.421397 .0698942 .1552013 .9501927 .1792495 3.698361 1.314939 . . 1.959964 1.959964 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, b:x b:_cons: 1.874608 .4854917 .6498984 .2468085 1.812595 -1.421397 .0698942 .1552013 1.202142 .253069 2.923245 .9313751 . . 1.281552 1.281552 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "logistic b x plain: .6283996 .0581536 1.198646 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se t pvalue ll ul df crit eform, :x :0b.g :1.g :2.g :_cons: 1.288956 1 .7620573 .6467039 8.169465 .1344522 . .1530135 .129325 1.636746 2.433421 . -1.353322 -2.1796 10.48371 .0181739 . .1813908 .0335084 0 1.045894 . .509684 .4332389 5.46878 1.588503 . 1.139395 .9653471 12.20385 56 56 56 56 56 2.003241 2.003241 2.003241 2.003241 2.003241 1 1 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se t pvalue ll ul df crit eform, :x :0b.g :1.g :2.g :_cons: 1.288956 1 .7620573 .6467039 8.169465 .1344522 . .1530135 .129325 1.636746 2.433421 . -1.353322 -2.1796 10.48371 .0181739 . .1813908 .0335084 0 1.12587 . .5873534 .4989718 6.300191 1.475664 . .9887256 .8381754 10.59335 56 56 56 56 56 1.296853 1.296853 1.296853 1.296853 1.296853 1 1 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x i.g plain: .2538324 .07937 .4282947 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 2 95 | table b se z pvalue ll ul df crit eform, o:x /:cut1 /:cut2: 29.79189 1.399433 222.499 21.11146 .7872669 258.2726 4.789851 . . 1.70e-06 . . 7.428658 .4646213 22.87019 119.4774 4.215074 2164.644 . . . 1.959964 1.959964 1.959964 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 2 80 | table b se z pvalue ll ul df crit eform, o:x /:cut1 /:cut2: 29.79189 1.399433 222.499 21.11146 .7872669 258.2726 4.789851 . . 1.70e-06 . . 12.0142 .6805295 50.26566 73.87566 2.877778 984.8832 . . . 1.281552 1.281552 1.281552 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ologit o x plain: 3.394236 2.228642 4.55983 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, /:cut1 /:cut2: -2.024382 .4754237 .4021506 .2655283 . . . . -2.812582 -.0450022 -1.236181 .9958496 . . 1.959964 1.959964 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, /:cut1 /:cut2: -2.024382 .4754237 .4021506 .2655283 . . . . -2.539758 .1351355 -1.509005 .8157119 . . 1.281552 1.281552 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "ologit o plain: -2.024382 -2.685861 -1.362903 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 3 95 | table b se z pvalue ll ul df crit eform, 1:x 1:_cons 2:o.x 2:o._cons 3:x 3:_cons: .0121287 2.073874 1 1 19.72166 .008871 .0218991 1.606238 . . 15.30423 .0112587 -2.443665 .9417794 . . 3.842363 -3.7229 .0145389 .3463056 . . .0001219 .0001969 .0003523 .4544829 . . 4.309246 .0007373 .41755 9.463398 . . 90.25795 .1067297 . . . . . . 1.959964 1.959964 1.959964 1.959964 1.959964 1.959964 1 1 1 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 3 80 | table b se z pvalue ll ul df crit eform, 1:x 1:_cons 2:o.x 2:o._cons 3:x 3:_cons: .0121287 2.073874 1 1 19.72166 .008871 .0218991 1.606238 . . 15.30423 .0112587 -2.443665 .9417794 . . 3.842363 -3.7229 .0145389 .3463056 . . .0001219 .0001969 .0011992 .7686211 . . 7.295215 .0017442 .1226692 5.595674 . . 53.31491 .0451181 . . . . . . 1.281552 1.281552 1.281552 1.281552 1.281552 1.281552 1 1 1 1 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "mlogit o x plain: -4.41218 -7.382058 -1.442301 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se z pvalue ll ul df crit eform, count:x count:_cons: .9375114 3.304618 .0882693 .4521021 -.6853371 8.737141 .4931312 0 .7795313 2.527372 1.127508 4.320893 . . 1.959964 1.959964 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se z pvalue ll ul df crit eform, count:x count:_cons: .9375114 3.304618 .0882693 .4521021 -.6853371 8.737141 .4931312 0 .830948 2.773175 1.057741 3.937905 . . 1.281552 1.281552 1 1"
+            },
+            {
+              "kind": "str",
+              "value": "glm count x, family(poisson) plain: -.0645264 -.2193939 .0903411 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(IRR) rc: 0 | k_eform level: 1 95 | table b se t pvalue ll ul df crit eform, :0bn.g :1.g :2.g: .3333333 .3333333 .3333333 .0608581 .0608581 .0608581 5.477226 5.477226 5.477226 9.00e-07 9.00e-07 9.00e-07 .2115566 .2115566 .2115566 .45511 .45511 .45511 59 59 59 2.000995 2.000995 2.000995 0 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display, eform(\"My ratio\") level(80) rc: 0 | k_eform level: 1 80 | table b se t pvalue ll ul df crit eform, :0bn.g :1.g :2.g: .3333333 .3333333 .3333333 .0608581 .0608581 .0608581 5.477226 5.477226 5.477226 9.00e-07 9.00e-07 9.00e-07 .2544573 .2544573 .2544573 .4122094 .4122094 .4122094 59 59 59 1.296066 1.296066 1.296066 0 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "proportion g plain: .3333333 .2316339 .4350328 0"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

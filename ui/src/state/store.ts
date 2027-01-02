@@ -1087,7 +1087,9 @@ export class WorkbenchStore {
     const { key, id } = this.begin(text, source);
     if (runOrigin) this.patchEntry(key, { origin: runOrigin });
     try {
-      const result = await this.client.eval(text, { id });
+      const result = await (source === "editor"
+        ? this.client.evalSelection(text, { id })
+        : this.client.eval(text, { id }));
       await this.settle(key, result, runOrigin);
     } catch (error) {
       this.fail(key, error);

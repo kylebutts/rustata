@@ -1838,6 +1838,10 @@ fn exec_xtreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessio
         {
             macros.insert(k.to_string(), v.to_string());
         }
+        // Black-box Stata 19.5: the plain routine came with version 14.
+        if own_panels && session.version_num() < 14.0 {
+            macros.remove("estmethod");
+        }
         command.put_macros(
             &mut macros,
             if dfadj || nonest {

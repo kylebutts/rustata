@@ -244,6 +244,8 @@ export type TransportErrorKind =
   | "network"
   /** The connection closed before the response arrived. */
   | "closed"
+  /** The engine in the browser broke down, out of memory for example, and its work is undone. */
+  | "engine_crash"
   /** The peer sent something that is not protocol 1.0. */
   | "protocol";
 

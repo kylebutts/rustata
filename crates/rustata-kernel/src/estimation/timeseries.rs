@@ -1,6 +1,8 @@
 //! Pure-Rust time-series commands: `corrgram`, `varsoc`, `var` (vector autoregression), `prais`,
 //! `wntestq`, `dfgls`, `tsreport` and `_ts`, black-box verified against StataNow/SE 19.5.
 
+mod exogenous;
+
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
@@ -37,7 +39,10 @@ use crate::estimation::result::{
 };
 use crate::estimation::sample::{SampleIndexMap, WeightKind, extract_weight_clause_with_default};
 use crate::estimation::statsby::cell_is_missing;
-use crate::runtime::ado_loader::{OptionToken, exec_syntax, expand_numlist, split_option_tokens};
+use crate::estimation::timeseries::exogenous::kept_exogenous;
+use crate::runtime::ado_loader::{
+    OptionToken, VarlistRules, exec_syntax, expand_numlist, expand_varlist, split_option_tokens,
+};
 use crate::runtime::ado_spine::confidence_level;
 use crate::runtime::expr_ext::{format_display, parse_stata_real};
 use crate::session::column_summary::compensated_sum;
@@ -347,22 +352,23 @@ fn matrix_det(a: &[f64], k: usize) -> Option<f64> {
 /// - `ac_k = sum_t (y_t - ybar)(y_{t-k} - ybar) / sum_t (y_t - ybar)^2`
 /// - `pac_k` = coefficient on `L{k}.y` in OLS of `y_t` on `L1.y ... Lk.y` and `_cons`
 /// - `Q_m = n * (n + 2) * sum_{k=1}^m ac_k^2 / (n - k)` with `p_m = chi2tail(m, Q_m)`
-/// - Posts `r(lags)`, `r(ac1..k)`, `r(pac1..k)`, `r(q1..k)`, `r(p1..k)`, and `1 x k`
-///   matrices `r(AC)`, `r(PAC)`, `r(Q)`, `r(P)`.
+/// - Posts `r(lags)`, `r(ac1..k)`, `r(pac1..k)`, `r(q1..k)`, `r(p1..k)`, and the matrices `r(AC)`,
+///   `r(PAC)`, `r(Q)`, `r(P)` with one column for each lag. A constant has none of them, and `r(PAC)`
+///   ends with the last lag that has a number.
 pub fn exec_corrgram(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
     let (main, opts_raw) = split_options(rest);
-    let mut lags_opt: Option<usize> = None;
+    let mut lags_opt: Option<i64> = None;
     let mut use_yw = false;
     for opt in parse_options(opts_raw)? {
         let l = opt.name.to_ascii_lowercase();
         if !l.is_empty() && "lags".starts_with(&l) {
-            let v: usize = opt
+            let v: i64 = opt
                 .arg
                 .as_deref()
                 .unwrap_or("")
                 .trim()
                 .parse()
-                .map_err(|_| SessionError::syntax("lags() must be a positive integer"))?;
+                .map_err(|_| SessionError::syntax("lags() must be an integer"))?;
             lags_opt = Some(v);
         } else if l == "noplot" {
             // Display flag accepted.
@@ -398,21 +404,22 @@ pub fn exec_corrgram(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     };
     let series = numbers(&mask);
     let n = series.len();
-    if n < 2 {
-        return Err(SessionError::runtime(2001, "insufficient observations"));
-    }
-    // Black-box Stata 19.5: default lags = `min(floor(N/2) - 2, 40)` (>= 1); explicit
-    // `lags() >= N` fails with `r(498)`.
-    let max_default = (n / 2).saturating_sub(2).clamp(1, 40).min(n - 1);
-    if let Some(req) = lags_opt
-        && (req == 0 || req >= n)
-    {
-        return Err(SessionError::runtime(
-            if req == 0 { 198 } else { 498 },
-            format!("lags({req}) out of range for {n} observations"),
-        ));
-    }
-    let n_lags = lags_opt.unwrap_or(max_default);
+    // Black-box Stata 19.5: default lags = `min(floor(N/2) - 2, 40)` (>= 1). An explicit `lags()`
+    // below 1 or not below N is `r(498)`, also with one observation or none.
+    let n_lags = match lags_opt {
+        Some(lags) => usize::try_from(lags)
+            .ok()
+            .filter(|lags| (1..n).contains(lags))
+            .ok_or_else(|| {
+                let message = format!("lags({lags}) out of range for {n} observations");
+                SessionError::runtime(498, message)
+            })?,
+        None if n == 0 => return Err(SessionError::runtime(2000, "no observations")),
+        None if n == 1 => {
+            return Err(SessionError::runtime(2001, "insufficient observations"));
+        }
+        None => (n / 2).saturating_sub(2).clamp(1, 40).min(n - 1),
+    };
 
     let nf = n as f64;
     let acs = series.autocorrelations(n_lags);
@@ -480,14 +487,18 @@ pub fn exec_corrgram(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     if session.output_enabled() {
         session.write_output_line(" LAG       AC       PAC      Q     Prob>Q");
         session.write_output_line("-----------------------------------------");
+        let shown = |x: f64, digits: usize| match x.is_finite() {
+            true => format!("{x:.digits$}"),
+            false => ".".to_string(),
+        };
         for k in 0..n_lags {
             session.write_output_line(&format!(
-                "{:>4}   {:>8.4}  {:>8.4} {:>8.3} {:>7.4}",
+                "{:>4}   {:>8}  {:>8} {:>8} {:>7}",
                 k + 1,
-                acs[k],
-                pacs[k],
-                qs[k],
-                ps[k]
+                shown(acs[k], 4),
+                shown(pacs[k], 4),
+                shown(qs[k], 3),
+                shown(ps[k], 4)
             ));
         }
     }
@@ -502,31 +513,26 @@ pub fn exec_corrgram(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         r.set_scalar(format!("q{idx}"), StataScalar::from_f64(qs[k]));
         r.set_scalar(format!("p{idx}"), StataScalar::from_f64(ps[k]));
     }
-    let col_stripes: Vec<(String, String)> = (1..=n_lags)
-        .map(|k| (String::new(), format!("lag{k}")))
-        .collect();
-    let row_stripe = vec![(String::new(), "r1".to_string())];
-    let mk = |vals: &[f64]| {
-        StataMatrix::new(
-            1,
-            n_lags,
-            row_stripe.clone(),
-            col_stripes.clone(),
-            vals.iter()
-                .map(|&v| {
-                    if v.is_finite() {
-                        MatrixCell::Finite(v)
-                    } else {
-                        MatrixCell::Missing(StataMissing::Dot)
-                    }
-                })
-                .collect(),
-        )
-    };
-    r.set_matrix("AC", mk(&acs));
-    r.set_matrix("PAC", mk(&pacs));
-    r.set_matrix("Q", mk(&qs));
-    r.set_matrix("P", mk(&ps));
+    let n_all = if series.is_constant() { 0 } else { n_lags };
+    let n_partial = pacs.iter().rposition(|v| v.is_finite());
+    let n_partial = n_partial.map_or(0, |last| last + 1);
+    let matrices = [
+        ("AC", &acs[..n_all]),
+        ("PAC", &pacs[..n_partial]),
+        ("Q", &qs[..n_all]),
+        ("P", &ps[..n_all]),
+    ];
+    for (name, values) in matrices.into_iter().filter(|(_, v)| !v.is_empty()) {
+        let row = vec![(String::new(), "r1".to_string())];
+        let lags = 1..=values.len();
+        let columns = lags.map(|lag| (String::new(), format!("lag{lag}")));
+        let cells = values.iter().map(|&v| match v.is_finite() {
+            true => MatrixCell::Finite(v),
+            false => MatrixCell::Missing(StataMissing::Dot),
+        });
+        let matrix = StataMatrix::new(1, values.len(), row, columns.collect(), cells.collect());
+        r.set_matrix(name, matrix);
+    }
     Ok(())
 }
 
@@ -552,6 +558,12 @@ impl VarSeries {
 
     fn key(&self, observation: usize) -> SeriesKey {
         self.periods.at(self.places[observation])
+    }
+
+    /// Leave the exogenous variables out that are not `kept`. Their rows stay out of the sample.
+    fn keep_exogenous(&mut self, kept: &[bool]) {
+        let mut kept = kept.iter();
+        self.exog.retain(|_| kept.next() == Some(&true));
     }
 }
 
@@ -848,7 +860,20 @@ fn resolve_ts_varlist(session: &mut StataSession, raw: &str) -> Result<Vec<Strin
     if trimmed.is_empty() {
         return Ok(Vec::new());
     }
-    let expanded = crate::estimation::factor::expand_plain_wildcards(session.dataset(), trimmed)?;
+    // `L(0/2).x` and `L.(x z)` stand for several variables.
+    let listed = match trimmed.contains('(') {
+        true => expand_varlist(
+            session,
+            trimmed,
+            VarlistRules {
+                ts: true,
+                fv: false,
+            },
+        )?
+        .join(" "),
+        false => trimmed.to_string(),
+    };
+    let expanded = crate::estimation::factor::expand_plain_wildcards(session.dataset(), &listed)?;
     let mut names = Vec::new();
     for tok in expanded.split_whitespace() {
         let resolved = canonical_term(&crate::estimation::factor::resolve_term_abbrevs(
@@ -956,20 +981,17 @@ fn exec_varsoc_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         given
     };
     let maxlag = maxlag.unwrap_or(4);
-    let series = var_series(session, &endog, &exog_vars, &mask, true)?;
+    let mut series = var_series(session, &endog, &exog_vars, &mask, true)?;
     if maxlag < 2 {
         return Err(SessionError::runtime(198, "maxlag() must be at least 2"));
     }
-    if exog_vars.iter().any(|name| endog.contains(name)) {
-        return Err(SessionError::runtime(
-            198,
-            "the exogenous variables may not be collinear with the dependent variables, or\n    their lags",
-        ));
-    }
+    let lags: Vec<usize> = (1..=maxlag).collect();
+    let kept = kept_exogenous(&series, &lags, !noconstant)?;
+    series.keep_exogenous(&kept);
     let k = endog.len();
     let df_lr = (k * k) as f64;
     let start_lag = usize::from(noconstant && exog_vars.is_empty());
-    let models = VarModels::new(&series, (1..=maxlag).collect(), start_lag, !noconstant);
+    let models = VarModels::new(&series, lags, start_lag, !noconstant);
 
     let mut rows_data: Vec<[MatrixCell; 9]> = Vec::with_capacity(maxlag + 1);
     let mut prev_ll: Option<f64> = None;
@@ -1080,6 +1102,9 @@ fn exec_varsoc_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         exog_str.push_str("_cons");
     }
     r.set_macro("exog", exog_str);
+    if noconstant {
+        r.set_macro("constant", "noconstant");
+    }
     r.set_matrix("stats", stats_mat);
     Ok(())
 }
@@ -1146,7 +1171,11 @@ fn exec_var_inner(session: &mut StataSession, rest: &str) -> Result<(), SessionE
         return Err(SessionError::syntax("var requires at least one variable"));
     }
     let mask = eval_row_mask(session, if_expr.as_deref(), in_range.as_ref())?;
-    let series = var_series(session, &endog, &exog_vars, &mask, true)?;
+    let mut series = var_series(session, &endog, &exog_vars, &mask, true)?;
+    let kept = kept_exogenous(&series, &lags, !noconstant)?;
+    series.keep_exogenous(&kept);
+    let mut is_kept = kept.iter();
+    exog_vars.retain(|_| is_kept.next() == Some(&true));
     let max_lag = lags.iter().copied().max().unwrap_or(0);
     let k = endog.len();
     let models = VarModels::new(&series, lags.clone(), lags.len(), !noconstant);
@@ -1212,6 +1241,7 @@ fn exec_var_inner(session: &mut StataSession, rest: &str) -> Result<(), SessionE
     put_s("k", total_k as f64);
     put_s("df_eq", p_eq as f64);
     put_s("rank", total_k as f64);
+    put_s("tparms", total_k as f64);
     put_s("ll", fit.ll);
     put_s("aic", fit.aic);
     put_s("hqic", fit.hqic);
@@ -1275,6 +1305,9 @@ fn exec_var_inner(session: &mut StataSession, rest: &str) -> Result<(), SessionE
     macros.insert("properties".to_string(), "b V".to_string());
     if !exog_vars.is_empty() {
         macros.insert("exog".to_string(), exog_vars.join(" "));
+    }
+    if noconstant {
+        macros.insert("nocons".to_string(), "nocons".to_string());
     }
     if lutstats {
         macros.insert("lutstats".to_string(), "lutstats".to_string());
@@ -3629,7 +3662,7 @@ pub(crate) fn are_independent(columns: &[Vec<f64>], y: &[f64]) -> bool {
 /// that diagonal is a sum of squares, in which nothing cancels. The errors of the products and of the
 /// elimination, at most `n + k` roundings for each number, change an eigenvalue by no more than `k`
 /// times that.
-fn has_clear_shares(cross: &[f64], k: usize, n: usize) -> bool {
+pub(crate) fn has_clear_shares(cross: &[f64], k: usize, n: usize) -> bool {
     // A column or the residuals count as nothing only at far smaller shares.
     const LEAST: f64 = 1e-7;
     let square = |j: usize| cross[j * k + j];

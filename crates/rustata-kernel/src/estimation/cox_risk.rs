@@ -22,6 +22,10 @@ impl Twofold {
         Self(s, lo - (s - hi))
     }
 
+    pub(crate) fn of(v: f64) -> Self {
+        Self(v, 0.0)
+    }
+
     /// `a * b` without rounding (Dekker).
     #[inline(always)]
     pub(crate) fn product(a: f64, b: f64) -> Self {

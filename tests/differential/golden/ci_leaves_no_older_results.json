@@ -1,0 +1,648 @@
+{
+  "schema_version": 1,
+  "case_id": "ci_leaves_no_older_results",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 75,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "ci"
+            },
+            {
+              "kind": "str",
+              "value": "ci nosuch"
+            },
+            {
+              "kind": "str",
+              "value": "ci means nosuch"
+            },
+            {
+              "kind": "str",
+              "value": "ci means x, nosuch"
+            },
+            {
+              "kind": "str",
+              "value": "ci means x, level(5)"
+            },
+            {
+              "kind": "str",
+              "value": "ci means x if nosuch"
+            },
+            {
+              "kind": "str",
+              "value": "ci means x, total"
+            },
+            {
+              "kind": "str",
+              "value": "ci proportions x"
+            },
+            {
+              "kind": "str",
+              "value": "ci proportions d, total"
+            },
+            {
+              "kind": "str",
+              "value": "ci variances x, total"
+            },
+            {
+              "kind": "str",
+              "value": "ci means count, poisson total"
+            },
+            {
+              "kind": "str",
+              "value": "ci means txt"
+            },
+            {
+              "kind": "str",
+              "value": "ci proportions txt"
+            },
+            {
+              "kind": "str",
+              "value": "ci variances txt"
+            },
+            {
+              "kind": "str",
+              "value": "ci variances txt, sd"
+            },
+            {
+              "kind": "str",
+              "value": "ci variances txt x"
+            },
+            {
+              "kind": "str",
+              "value": "ci means x txt"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x, total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means x, total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x if _n <= 3, total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means x if _n <= 3, total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x [fw=_n], total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means x [fw=_n], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means txt"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means txt, total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means txt, total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci proportions d"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci proportions d, total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci proportions d, total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci variances x"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci variances x, total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci variances x, total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci variances x, sd"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci variances x, sd total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci variances x, sd total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, poisson"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, poisson total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means count, poisson total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, exposure(time)"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, exposure(time) total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means count, exposure(time) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x z, level(90)"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x z, level(90) total"
+            },
+            {
+              "kind": "str",
+              "value": "bysort gm: ci means x z, level(90) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x, total total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x, total nosuch"
+            },
+            {
+              "kind": "str",
+              "value": "by one: ci means x if y > r(mean), total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x if y > r(mean), total"
+            },
+            {
+              "kind": "str",
+              "value": "by one: ci means x if y > r(sd), total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x if y > r(sd), total"
+            },
+            {
+              "kind": "str",
+              "value": "by one: ci means x z if x > r(mean) / 2, total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x z if x > r(mean) / 2, total"
+            },
+            {
+              "kind": "str",
+              "value": "by one: ci means count if x < r(mean), poisson total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count if x < r(mean), poisson total"
+            },
+            {
+              "kind": "str",
+              "value": "by one: ci means x [aw=x + r(mean)], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x [aw=x + r(mean)], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci means x [fw=w1] total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x [fw=w1], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci proportions d [fw=w1] total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci proportions d [fw=w1], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci means count, exposure(w1) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, exposure(w1) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci means x [fw=w20] total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x [fw=w20], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci proportions d [fw=w20] total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci proportions d [fw=w20], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci means count, exposure(w20) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, exposure(w20) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci means x [fw=w60] total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means x [fw=w60], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci proportions d [fw=w60] total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci proportions d [fw=w60], total"
+            },
+            {
+              "kind": "str",
+              "value": "by g, rc0: ci means count, exposure(w60) total"
+            },
+            {
+              "kind": "str",
+              "value": "by g: ci means count, exposure(w60) total"
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "111   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "111   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub . . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level ub . . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level sd ub . . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level ub 60 . . 10.048 7.2195 14.948 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 60 5.3 . . 4.4811 6.1189 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 15 5.3167 . . 3.4391 7.1942 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 60 5.3 . . 4.4811 6.1189 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 60 5.3 . . 4.4811 6.1189 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 3 .91667 . . -.51755 2.3509 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 3 .91667 . . -.51755 2.3509 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 1830 5.827 . . 5.6825 5.9716 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 1830 5.827 . . 5.6825 5.9716 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub . . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub . . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub . . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 exact N lb level mean proportion se ub 15 .4 .4 . .16336 .67713 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 exact N lb level mean proportion se ub 60 .43333 .43333 . .30588 .56759 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 exact N lb level mean proportion se ub 60 .43333 .43333 . .30588 .56759 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level ub 15 . . 11.495 6.1616 28.591 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level ub 60 . . 10.048 7.2195 14.948 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level ub 60 . . 10.048 7.2195 14.948 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level sd ub 15 . . 11.495 2.4822 5.3471 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level sd ub 60 . . 10.048 2.6869 3.8662 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N Var Var_se lb level sd ub 60 . . 10.048 2.6869 3.8662 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 15 2 . . 1.3494 2.8551 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 60 2 . . 1.6582 2.3915 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 60 2 . . 1.6582 2.3915 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 30 1 . . .6747 1.4276 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 120 1 . . .8291 1.1958 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 120 1 . . .8291 1.1958 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 15 5.9333 . . 4.1849 7.6817 90"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 60 6.0333 . . 5.2213 6.8454 90"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 60 6.0333 . . 5.2213 6.8454 90"
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 37 7.1689 . . 6.3894 7.9484 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 29 7.4914 . . 6.5727 8.41 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 42 6.6548 . . 5.823 7.4866 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 0 . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 44 6.1136 . . 5.0005 7.2268 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 44 6.1136 . . 5.0005 7.2268 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 32 1.9375 . . 1.4855 2.4838 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 poisson N lb level mean se ub 5 2 . . .95908 3.6781 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 0 . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0 normal N lb level mean se ub 0 . . . . . 95"
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "402   . . . . . . ."
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "(15 missing values generated)\n  2.     interval `command'\n  3. }\n. generate byte one = 1\n. sort g x z y\n",
+    "output_files": {},
+    "completed": true
+  }
+}

@@ -11,7 +11,8 @@
 //! - `truncreg`: Truncated normal MLE (`ll(#|varname)`, `ul(#|varname)`).
 
 use std::collections::BTreeMap;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use rustata_mata::vmath;
 use statrs::function::gamma::ln_gamma;
@@ -27,15 +28,18 @@ use crate::estimation::censor_limits::{
 use crate::estimation::count_rows::{
     Column, Counts, MeanDispersion, NbDispersion, ln_positive, stirling_error,
 };
+use crate::estimation::count_tails::{
+    AS_POISSON, Shape, above_limit, above_zero_as_difference, poisson_above_limit,
+};
 use crate::estimation::design_rows::{DesignRows, likelihood_threads};
 use crate::estimation::factor::{
     expand_design_matrix, expand_plain_wildcards, parse_factor_varlist,
 };
 use crate::estimation::fixreg_bridge::extract_numeric_vec;
 use crate::estimation::heavy_math::{
-    aux_column_spec, combine_designs, inv_mills, ln_beta, ln_gamma_diff, ln_norm_cdf,
-    ln_norm_cdf_inv_mills_and_deriv, ln_reg_beta_i, ln_reg_gamma_p, maximize_damped, norm_cdf,
-    resolve_single_var, split_leading_tokens, weighted_ols,
+    aux_column_spec, combine_designs, inv_mills, ln_gamma_diff, ln_norm_cdf,
+    ln_norm_cdf_inv_mills_and_deriv, ln_reg_gamma_p, maximize_damped, norm_cdf, resolve_single_var,
+    split_leading_tokens, weighted_ols,
 };
 use crate::estimation::mixed_effects::with_own_bases;
 use crate::estimation::ml_common::{
@@ -63,7 +67,9 @@ use crate::estimation::row_blocks::{
 use crate::estimation::sample::{
     SampleRoleSpec, WeightKind, build_estimation_sample, extract_weight_clause_with_default,
 };
-use crate::estimation::selection_multi::{MlTolerances, maximize_along_ml, not_converged};
+use crate::estimation::selection_multi::{
+    MlCall, MlTolerances, maximize_along_ml, not_converged, or_from_elsewhere,
+};
 use crate::runtime::ado_loader::{OptionToken, split_option_tokens};
 use crate::session::{SessionError, StataSession};
 
@@ -90,6 +96,51 @@ impl PoissonMl<'_> {
         self.counts.poisson(rows.clone(), &eta, mu, ll);
         rows_before(rows.len(), |k| eta[k] <= 700.0 && eta[k].is_finite())
     }
+}
+
+impl PoissonMl<'_> {
+    /// Where Stata's Poisson models start (black-box Stata 19.5, `trace`): least squares of
+    /// `y/mean(y) - offset`, then the constant moved so that the fitted total is right, then one
+    /// Newton step, each only if it raises the likelihood of `model`. `entries` are those of `x`.
+    fn start(&self, model: &dyn MlProblem, entries: &[f64], constant: bool) -> Vec<f64> {
+        let y = self.counts.y;
+        let total = weighted_sum(y.iter().copied(), self.w);
+        let mean = total / self.w.iter().sum::<f64>();
+        let shares: Vec<f64> = y.iter().zip(self.off).map(|(y, o)| y / mean - o).collect();
+        let better = |next: Vec<f64>, b: Vec<f64>| {
+            let gains = model.loglik(&next) > model.loglik(&b);
+            if gains { next } else { b }
+        };
+        let level = |b: &[f64]| {
+            let mut next = b.to_vec();
+            if constant {
+                let eta = self.x.dots_from(b);
+                let fitted = (0..self.n).map(|i| eta(i, self.off[i]).exp());
+                next[self.p - 1] += (total / weighted_sum(fitted, self.w)).ln();
+            }
+            next
+        };
+        let mut b = vec![0.0; self.p];
+        if let Some(squares) = weighted_ols(entries, &shares, self.w, self.n, self.p) {
+            let shifted = level(&squares);
+            b = better(shifted, squares);
+        }
+        if !model.loglik(&b).is_finite() {
+            return level(&vec![0.0; self.p]);
+        }
+        let here = self.derivs(&b);
+        if let Some(inverse) = InverseInformation::of(&here.neg_h, self.p) {
+            let step = inverse.times(&here.grad);
+            let next = b.iter().zip(step).map(|(b, s)| b + s).collect();
+            b = better(next, b);
+        }
+        b
+    }
+}
+
+/// The sum of `v` with the weights `w`.
+fn weighted_sum(v: impl Iterator<Item = f64>, w: &[f64]) -> f64 {
+    v.zip(w).map(|(v, w)| v * w).sum()
 }
 
 impl MlProblem for PoissonMl<'_> {
@@ -1633,6 +1684,8 @@ fn exec_gnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
 struct ZtpMl<'a> {
     x: &'a DesignRows<'a>,
     counts: &'a Counts<'a>,
+    /// The limits that the outcomes are above, if they are not all 0.
+    limits: Option<&'a [usize]>,
     w: &'a [f64],
     off: &'a [f64],
     n: usize,
@@ -1667,8 +1720,23 @@ impl ZtpMl<'_> {
         vmath::exp_m1(&mut ln_positive[..n]);
         ln_positive[..n].iter_mut().for_each(|v| *v = -*v);
         vmath::ln(&mut ln_positive[..n]);
+        let mut above = [[0.0; ROWS]; 3];
+        for (k, &limit) in self
+            .limits
+            .map_or(&[][..], |l| &l[rows.clone()])
+            .iter()
+            .enumerate()
+        {
+            let row = poisson_above_limit(limit, eta[k]);
+            above.iter_mut().zip(row).for_each(|(v, own)| v[k] = own);
+        }
+        let limited = self.limits.is_some();
         for k in 0..n {
-            let ln_positive = if certain(k) { 0.0 } else { ln_positive[k] };
+            let ln_positive = match limited {
+                true => above[0][k],
+                false if certain(k) => 0.0,
+                false => ln_positive[k],
+            };
             terms[0][k] = w[k] * (terms[0][k] - ln_positive);
         }
         if let [_, slope, curve] = &mut terms[..] {
@@ -1676,6 +1744,11 @@ impl ZtpMl<'_> {
             vmath::exp_m1(&mut q[..n]);
             for (k, y) in self.counts.y[rows].iter().enumerate() {
                 let (mu, q) = (mu[k], if certain(k) { 0.0 } else { 1.0 / q[k] });
+                if limited {
+                    slope[k] = w[k] * (y - mu - above[1][k]);
+                    curve[k] = w[k] * (mu + above[2][k]);
+                    continue;
+                }
                 slope[k] = w[k] * (y - mu * (1.0 + q));
                 // d^2 ll / d eta^2 = -mu*(1+q) + mu^2*q*(1+q) = -mu*(1+q)*(1 - mu*q)
                 curve[k] = w[k] * mu * (1.0 + q) * (1.0 - mu * q);
@@ -1857,6 +1930,7 @@ fn exec_ztp_inner(session: &mut StataSession, rest: &str) -> Result<(), SessionE
     let prob = ZtpMl {
         x: &x,
         counts: &counts,
+        limits: None,
         w: &data.w,
         off: &off_vec,
         n,
@@ -1873,6 +1947,7 @@ fn exec_ztp_inner(session: &mut StataSession, rest: &str) -> Result<(), SessionE
         let prob0 = ZtpMl {
             x: &one,
             counts: &counts,
+            limits: None,
             w: &data.w,
             off: &off_vec,
             n,
@@ -2028,204 +2103,13 @@ fn exec_ztp_inner(session: &mut StataSession, rest: &str) -> Result<(), SessionE
 // 4. tnbreg — Truncated negative binomial regression
 // ---------------------------------------------------------------------------------------------
 
-/// Compute `(ln P(Y > trunc), d/d(eta) ln P(Y > trunc), d/d(theta) ln P(Y > trunc))`
-/// for integer `trunc >= 0` under NB2, NB1, or the Poisson limit (`par < 1e-12`).
-///
-/// Uses exact log-space regularized incomplete gamma `P(trunc + 1, mu)` for Poisson and
-/// regularized incomplete beta `I_p(trunc + 1, r)` for NB, with exact analytic `d/d(p)`
-/// derivatives and 4-point Richardson `d/d(ln r)` derivatives — free of underflow and
-/// truncation caps at arbitrarily large `(mu, alpha, trunc)`.
-fn tnb_surv_and_grad(trunc: usize, eta: f64, theta: f64, disp: NbDispersion) -> (f64, f64, f64) {
-    let mu = eta.exp();
-    let tc = theta.clamp(-35.0, 35.0);
-    let par = tc.exp();
-
-    if par < 1e-12 {
-        // Truncated Poisson limit: P(Y > trunc) = P(trunc + 1, mu)
-        if trunc == 0 {
-            if mu > 50.0 {
-                return (0.0, 0.0, 0.0);
-            }
-            if mu < 1e-12 {
-                return (mu.ln() - 0.5 * mu, 1.0 - 0.5 * mu, 0.0);
-            }
-            let surv = (-(-mu).exp_m1()).ln();
-            let d_eta = mu / mu.exp_m1();
-            return (surv, d_eta, 0.0);
-        }
-        let a = (trunc + 1) as f64;
-        let ln_s = ln_reg_gamma_p(a, mu);
-        let ln_d = a * eta - mu - ln_gamma(a) - ln_s;
-        let d_eta = if ln_d < -700.0 { 0.0 } else { ln_d.exp() };
-        return (ln_s, d_eta, 0.0);
-    }
-
-    let (r, p, q, log_p0, dlp0_eta, dlp0_th) = match disp {
-        NbDispersion::Mean => {
-            let r = 1.0 / par;
-            let am = par * mu;
-            let one_plus = 1.0 + am;
-            let p = am / one_plus;
-            let q = 1.0 / one_plus;
-            let lp0 = -r * am.ln_1p();
-            let de = -mu * q;
-            let dt = r * am.ln_1p() - mu * q;
-            (r, p, q, lp0, de, dt)
-        }
-        NbDispersion::Constant => {
-            let r = mu / par;
-            let one_plus = 1.0 + par;
-            let p = par / one_plus;
-            let q = 1.0 / one_plus;
-            let lp0 = -r * par.ln_1p();
-            let de = lp0;
-            let dt = r * par.ln_1p() - mu * q;
-            (r, p, q, lp0, de, dt)
-        }
-    };
-
-    if trunc == 0 {
-        if log_p0 < -50.0 {
-            return (0.0, 0.0, 0.0);
-        }
-        let neg_lp0 = -log_p0;
-        if neg_lp0 < 1e-12 {
-            let surv = neg_lp0.ln() - 0.5 * neg_lp0;
-            let ratio = 1.0 / neg_lp0 - 0.5;
-            return (surv, -ratio * dlp0_eta, -ratio * dlp0_th);
-        }
-        let one_m_p0 = -log_p0.exp_m1();
-        let surv = one_m_p0.ln();
-        let ratio = log_p0.exp() / one_m_p0;
-        return (surv, -ratio * dlp0_eta, -ratio * dlp0_th);
-    }
-
-    let a = (trunc + 1) as f64;
-    let ln_s = ln_reg_beta_i(p, a, r);
-    // Exact p*q * d/dp ln I_p(a, r) = exp(a*ln(p) + r*ln(q) - ln B(a, r) - ln S)
-    let ln_dp_scaled = a * p.ln() + r * q.ln() - ln_beta(a, r) - ln_s;
-    let dp_scaled = if ln_dp_scaled < -700.0 {
-        0.0
-    } else {
-        ln_dp_scaled.exp()
-    };
-    // 4-point Richardson derivative d/d(ln r) ln I_p(a, r) at fixed p
-    let d_lnr = if ln_s == 0.0 && dp_scaled == 0.0 {
-        0.0
-    } else {
-        let u = r.ln();
-        let h = 1e-4;
-        let f_p2 = ln_reg_beta_i(p, a, (u + 2.0 * h).exp());
-        let f_p1 = ln_reg_beta_i(p, a, (u + h).exp());
-        let f_m1 = ln_reg_beta_i(p, a, (u - h).exp());
-        let f_m2 = ln_reg_beta_i(p, a, (u - 2.0 * h).exp());
-        (-f_p2 + 8.0 * f_p1 - 8.0 * f_m1 + f_m2) / (12.0 * h)
-    };
-    match disp {
-        NbDispersion::Mean => (ln_s, dp_scaled, dp_scaled - d_lnr),
-        NbDispersion::Constant => (ln_s, d_lnr, dp_scaled - d_lnr),
-    }
-}
-
-/// General left-truncated Poisson ML (`Y > trunc_i`) used for `tnbreg`'s comparison model `e(ll_c)`
-/// when `trunc_i > 0` for any observation.
-struct TruncPoisMl<'a> {
-    x: &'a [f64],
-    y: &'a [f64],
-    trunc: &'a [usize],
-    w: &'a [f64],
-    off: &'a [f64],
-    n: usize,
-    px: usize,
-}
-
-impl MlProblem for TruncPoisMl<'_> {
-    fn dim(&self) -> usize {
-        self.px
-    }
-
-    fn loglik(&self, b: &[f64]) -> f64 {
-        let mut ll = 0.0;
-        for i in 0..self.n {
-            let row = &self.x[i * self.px..(i + 1) * self.px];
-            let mut eta = self.off[i];
-            for j in 0..self.px {
-                eta += row[j] * b[j];
-            }
-            if !(-40.0..=40.0).contains(&eta) {
-                return f64::NEG_INFINITY;
-            }
-            let mu = eta.exp();
-            let base = self.y[i] * eta - mu - ln_gamma(self.y[i] + 1.0);
-            let (ln_surv, _, _) = tnb_surv_and_grad(self.trunc[i], eta, -35.0, NbDispersion::Mean);
-            let li = base - ln_surv;
-            if !li.is_finite() {
-                return f64::NEG_INFINITY;
-            }
-            ll += self.w[i] * li;
-        }
-        ll
-    }
-
-    fn derivs(&self, b: &[f64]) -> MlDerivs {
-        let p = self.px;
-        let mut ll = 0.0;
-        let mut grad = vec![0.0; p];
-        let mut neg_h = vec![0.0; p * p];
-        for i in 0..self.n {
-            let row = &self.x[i * p..(i + 1) * p];
-            let mut eta = self.off[i];
-            for j in 0..p {
-                eta += row[j] * b[j];
-            }
-            if !(-40.0..=40.0).contains(&eta) {
-                return MlDerivs {
-                    ll: f64::NEG_INFINITY,
-                    grad,
-                    neg_h,
-                };
-            }
-            let mu = eta.exp();
-            let base = self.y[i] * eta - mu - ln_gamma(self.y[i] + 1.0);
-            let (ln_surv, ds_eta, _) =
-                tnb_surv_and_grad(self.trunc[i], eta, -35.0, NbDispersion::Mean);
-            let li = base - ln_surv;
-            if !li.is_finite() {
-                return MlDerivs {
-                    ll: f64::NEG_INFINITY,
-                    grad,
-                    neg_h,
-                };
-            }
-            let d_eta = (self.y[i] - mu) - ds_eta;
-            let h_step = 1e-5 * (1.0 + eta.abs());
-            let (_, ds_p, _) =
-                tnb_surv_and_grad(self.trunc[i], eta + h_step, -35.0, NbDispersion::Mean);
-            let (_, ds_m, _) =
-                tnb_surv_and_grad(self.trunc[i], eta - h_step, -35.0, NbDispersion::Mean);
-            let nh_ee = mu + (ds_p - ds_m) / (2.0 * h_step);
-            let wi = self.w[i];
-            ll += wi * li;
-            for a in 0..p {
-                let xa = row[a];
-                grad[a] += wi * d_eta * xa;
-                let fa = wi * nh_ee * xa;
-                for c in a..p {
-                    neg_h[a * p + c] += fa * row[c];
-                }
-            }
-        }
-        for a in 0..p {
-            for c in (a + 1)..p {
-                neg_h[c * p + a] = neg_h[a * p + c];
-            }
-        }
-        MlDerivs { ll, grad, neg_h }
-    }
-}
-
+#[derive(Clone, Copy)]
 struct TnbregMl<'a> {
     disp: NbDispersion,
+    /// Whether to compute as Stata does, for the path of its `ml`: with a likelihood only inside of
+    /// [`Self::indexes`], with that of Poisson counts below [`AS_POISSON`], and with the derivatives
+    /// of [`above_zero_as_difference`]. It notes whether that made a difference anywhere.
+    as_stata: Option<&'a AtomicBool>,
     x: &'a DesignRows<'a>,
     counts: &'a Counts<'a>,
     trunc: &'a [usize],
@@ -2235,65 +2119,66 @@ struct TnbregMl<'a> {
     px: usize,
 }
 
-/// Steps of the numerical second derivatives of [`tnb_surv_and_grad`].
-const TNB_STEP: f64 = 1e-5;
-const TNB_LONG_STEP: f64 = 1e-4;
-
 impl TnbregMl<'_> {
-    /// Whether the likelihood is known at `theta`.
-    fn is_inside(theta: f64) -> bool {
-        (-50.0..=40.0).contains(&theta)
+    /// The smallest size or mean, and the largest size, that Stata's distributions take.
+    const SIZES: [f64; 2] = [1e-10, 1e17];
+
+    /// Whether to do as Stata where that `differs` from the exact likelihood.
+    fn takes_stata(&self, differs: bool) -> bool {
+        let takes = self.as_stata.filter(|_| differs);
+        takes.inspect(|noted| noted.store(true, Relaxed)).is_some()
     }
 
-    /// The numbers of [`tnb_surv_and_grad`] for the `rows`, as many as there is space for.
-    fn truncation(&self, rows: &Range<usize>, eta: &Column, theta: f64, out: &mut [Column]) {
-        let mut mu = *eta;
-        let mu = &mut mu[..rows.len()];
-        vmath::exp(mu);
-        let needs_one = ln_positive(self.disp, theta, mu, out);
-        for (k, &trunc) in self.trunc[rows.clone()].iter().enumerate() {
-            if trunc > 0 || needs_one[k] {
-                let (ll, by_eta, by_theta) = tnb_surv_and_grad(trunc, eta[k], theta, self.disp);
-                let row = [ll, by_eta, by_theta];
-                out.iter_mut().zip(row).for_each(|(out, v)| out[k] = v);
-            }
+    /// The logarithm of the dispersion, or one that is as good as Poisson where Stata takes that.
+    fn theta(&self, b: &[f64]) -> f64 {
+        match b[self.px] {
+            theta if self.takes_stata(theta < AS_POISSON) => theta.min(-35.0),
+            theta => theta,
         }
     }
 
-    /// The second derivatives of `ln_surv`, that of [`tnb_surv_and_grad`], by the index, by both and
-    /// by `theta` (without nested differences of differences) for a truncation above 0.
-    fn curvature(&self, trunc: usize, eta: f64, theta: f64, ln_surv: f64) -> [f64; 3] {
-        let (h_e, h_t) = (TNB_STEP, TNB_LONG_STEP);
-        let inv2e = 0.5 / h_e;
-        let inv_h2 = 1.0 / (h_t * h_t);
-        let inv_4h2 = 0.25 / (h_e * h_t);
-        let s_val = |e: f64, t: f64| -> f64 {
-            let a = (trunc + 1) as f64;
-            let par = t.clamp(-35.0, 35.0).exp();
-            let mu = e.exp();
-            let (r, pr) = match self.disp {
-                NbDispersion::Mean => (1.0 / par, (par * mu) / (1.0 + par * mu)),
-                NbDispersion::Constant => (mu / par, par / (1.0 + par)),
-            };
-            ln_reg_beta_i(pr, a, r)
-        };
-        let s_ee = match self.disp {
-            NbDispersion::Mean => {
-                let (_, dse_ep, _) = tnb_surv_and_grad(trunc, eta + h_e, theta, self.disp);
-                let (_, dse_em, _) = tnb_surv_and_grad(trunc, eta - h_e, theta, self.disp);
-                (dse_ep - dse_em) * inv2e
+    /// Whether the likelihood is known at `theta`.
+    fn is_inside(&self, theta: f64) -> bool {
+        let is_small = matches!(self.disp, NbDispersion::Mean) && (-theta).exp() < Self::SIZES[0];
+        !self.takes_stata(is_small) && (-50.0..=40.0).contains(&theta)
+    }
+
+    /// The indexes with a likelihood at `theta` (black-box Stata 19.5, `from()` with `iterate(0)`).
+    fn indexes(&self, theta: f64) -> RangeInclusive<f64> {
+        let [least, most] = Self::SIZES.map(f64::ln);
+        match self.disp {
+            _ if self.as_stata.is_none() => -500.0..=500.0,
+            NbDispersion::Mean if theta < AS_POISSON => least..=500.0,
+            // `1 + alpha mu` is more than 1.
+            NbDispersion::Mean => (0.5 * f64::EPSILON).ln() - theta..=500.0,
+            NbDispersion::Constant if theta < AS_POISSON => -500.0..=500.0,
+            NbDispersion::Constant => theta + least..=theta + most,
+        }
+    }
+
+    /// The numbers of [`above_limit`] for the `rows`, as many as there is space for.
+    fn truncation(&self, rows: &Range<usize>, eta: &Column, theta: f64, out: &mut [Column]) {
+        let limits = &self.trunc[rows.clone()];
+        let mut mu = *eta;
+        let mu = &mut mu[..rows.len()];
+        vmath::exp(mu);
+        let firsts = out.len().min(3);
+        let needs_one = ln_positive(self.disp, theta, mu, &mut out[..firsts]);
+        for (k, &limit) in limits.iter().enumerate() {
+            let known = if limit > 0 || needs_one[k] { 0 } else { firsts };
+            if known < out.len() {
+                let row = above_limit(limit, eta[k], theta, self.disp);
+                let own = out.iter_mut().zip(row).skip(known);
+                own.for_each(|(out, v)| out[k] = v);
             }
-            NbDispersion::Constant => {
-                (s_val(eta + h_t, theta) - 2.0 * ln_surv + s_val(eta - h_t, theta)) * inv_h2
+            // Elsewhere the difference has nearly all digits.
+            let is_rare = out[0][k] < -4.0;
+            if out.len() > 1 && self.takes_stata(limit == 0 && is_rare) {
+                let row = above_zero_as_difference(eta[k], theta, self.disp);
+                let own = out.iter_mut().zip(row).skip(1);
+                own.for_each(|(out, v)| out[k] = v);
             }
-        };
-        let s_tt = (s_val(eta, theta + h_t) - 2.0 * ln_surv + s_val(eta, theta - h_t)) * inv_h2;
-        let s_et = (s_val(eta + h_e, theta + h_t)
-            - s_val(eta + h_e, theta - h_t)
-            - s_val(eta - h_e, theta + h_t)
-            + s_val(eta - h_e, theta - h_t))
-            * inv_4h2;
-        [s_ee, s_et, s_tt]
+        }
     }
 
     /// The log likelihood of the `rows`, then its first derivatives by the index and `theta` and
@@ -2306,7 +2191,7 @@ impl TnbregMl<'_> {
         rows: Range<usize>,
         terms: &mut Block<K>,
     ) -> usize {
-        let (n, theta) = (rows.len(), b[self.px]);
+        let (n, theta) = (rows.len(), self.theta(b));
         let eta = index_of(self.x, b, self.off, &rows);
         let mut base = [[0.0; ROWS]; 6];
         let base = &mut base[..if K > 1 { 6 } else { 1 }];
@@ -2314,55 +2199,36 @@ impl TnbregMl<'_> {
             Some(model) => model.rows(rows.clone(), &eta, base),
             None => (self.counts).constant_dispersion(rows.clone(), &eta, theta, base),
         }
-        let mut surv = [[0.0; ROWS]; 3];
-        self.truncation(&rows, &eta, theta, &mut surv[..K.min(3)]);
-        for ((term, base), surv) in terms.iter_mut().zip(&*base).zip(&surv) {
+        let mut surv = [[0.0; ROWS]; 6];
+        self.truncation(&rows, &eta, theta, &mut surv[..K]);
+        for (at, ((term, base), surv)) in terms.iter_mut().zip(&*base).zip(&surv).enumerate() {
             for k in 0..n {
-                term[k] = base[k] - surv[k];
+                let own = base[k] - surv[k];
+                term[k] = if at > 2 { -own } else { own };
             }
         }
-        if let ([_, _, _, nh_ee, nh_et, nh_tt], [_, _, _, ee, et, tt]) = (&mut terms[..], &*base) {
-            // Analytic first derivatives, and so crisp central differences.
-            let moved = |by: f64, theta: f64| {
-                let mut moved = [[0.0; ROWS]; 3];
-                self.truncation(&rows, &eta.map(|eta| eta + by), theta, &mut moved);
-                moved
-            };
-            let h = TNB_STEP;
-            let inv2 = 0.5 / h;
-            let differs = |k: usize| {
-                self.trunc[rows.start + k] > 0 && theta.clamp(-35.0, 35.0).exp() >= 1e-12
-            };
-            if !(0..n).all(differs) {
-                let [_, ep, tp] = moved(h, theta);
-                let [_, em, tm] = moved(-h, theta);
-                let [_, e_up, t_up] = moved(0.0, theta + h);
-                let [_, e_down, t_down] = moved(0.0, theta - h);
-                for k in 0..n {
-                    nh_ee[k] = (ep[k] - em[k]) * inv2;
-                    nh_et[k] = 0.5 * ((tp[k] - tm[k]) * inv2 + (e_up[k] - e_down[k]) * inv2);
-                    nh_tt[k] = (t_up[k] - t_down[k]) * inv2;
-                }
-            }
-            for k in (0..n).filter(|&k| differs(k)) {
-                let trunc = self.trunc[rows.start + k];
-                [nh_ee[k], nh_et[k], nh_tt[k]] = self.curvature(trunc, eta[k], theta, surv[0][k]);
-            }
-            for (second, base) in [(nh_ee, ee), (nh_et, et), (nh_tt, tt)] {
-                second
-                    .iter_mut()
-                    .zip(base)
-                    .for_each(|(v, base)| *v += -base);
-            }
+        if self.takes_stata(theta < AS_POISSON) {
+            let by_theta = [2, 4, 5].into_iter().filter(|&at| at < K);
+            by_theta.for_each(|at| terms[at] = [0.0; ROWS]);
         }
-        rows_before(n, |k| {
-            (-500.0..=500.0).contains(&eta[k]) & terms[0][k].is_finite()
-        })
+        // Stata's `1 - P(Y = 0)` is not 0.
+        let least = match self.as_stata {
+            Some(_) => (0.25 * f64::EPSILON).ln(),
+            None => f64::NEG_INFINITY,
+        };
+        let limits = &self.trunc[rows];
+        let indexes = self.indexes(theta);
+        let good = rows_before(n, |k| {
+            let is_known = (limits[k] > 0) | (surv[0][k] > least);
+            indexes.contains(&eta[k]) & is_known & terms[0][k].is_finite()
+        });
+        self.takes_stata(good < n);
+        good
     }
 
     fn untruncated(&self, b: &[f64], derivs: bool) -> Option<MeanDispersion<'_>> {
         matches!(self.disp, NbDispersion::Mean)
-            .then(|| self.counts.mean_dispersion(b[self.px], derivs))
+            .then(|| self.counts.mean_dispersion(self.theta(b), derivs))
     }
 
     fn scores(&self, b: &[f64]) -> Vec<f64> {
@@ -2370,6 +2236,40 @@ impl TnbregMl<'_> {
         index_scores::<3>(self.x, self.n, self.px, |rows, terms| {
             self.rows(b, model.as_ref(), rows, terms)
         })
+    }
+
+    /// `b` with a dispersion that is as good as Poisson.
+    fn at_poisson(&self, b: &[f64]) -> Vec<f64> {
+        [&b[..self.px], &[-35.0]].concat()
+    }
+
+    /// The derivatives where Stata's path stopped. At the Poisson model they are those of that
+    /// model, which has no dispersion.
+    fn derivs_at_stop(&self, b: &[f64]) -> MlDerivs {
+        if b[self.px] >= AS_POISSON {
+            return self.derivs(b);
+        }
+        let mut derivs = self.derivs(&self.at_poisson(b));
+        let p = self.dim();
+        derivs.grad[self.px] = 0.0;
+        for a in 0..p {
+            derivs.neg_h[a * p + self.px] = 0.0;
+            derivs.neg_h[self.px * p + a] = 0.0;
+        }
+        derivs
+    }
+
+    /// The scores that go with the information of `fit`, which may be that of
+    /// [`Self::derivs_at_stop`].
+    fn scores_at_stop(&self, fit: &MlFit) -> Vec<f64> {
+        let p = self.dim();
+        if fit.b[self.px] >= AS_POISSON || fit.derivs.neg_h[p * p - 1] != 0.0 {
+            return self.scores(&fit.b);
+        }
+        let mut scores = self.scores(&self.at_poisson(&fit.b));
+        let by_theta = scores.iter_mut().skip(self.px).step_by(p);
+        by_theta.for_each(|score| *score = 0.0);
+        scores
     }
 }
 
@@ -2379,7 +2279,7 @@ impl MlProblem for TnbregMl<'_> {
     }
 
     fn loglik(&self, b: &[f64]) -> f64 {
-        if !Self::is_inside(b[self.px]) {
+        if !self.is_inside(b[self.px]) {
             return f64::NEG_INFINITY;
         }
         let model = self.untruncated(b, false);
@@ -2391,7 +2291,7 @@ impl MlProblem for TnbregMl<'_> {
     }
 
     fn derivs(&self, b: &[f64]) -> MlDerivs {
-        if !Self::is_inside(b[self.px]) {
+        if !self.is_inside(b[self.px]) {
             return no_derivs(self.dim());
         }
         let model = self.untruncated(b, true);
@@ -2401,6 +2301,15 @@ impl MlProblem for TnbregMl<'_> {
             good
         })
     }
+}
+
+/// The ends of the paths of `tnbreg`.
+struct Paths {
+    /// The model without regressors, and the constant that it started from
+    constant_only: Option<(MlFit, f64)>,
+    full: MlFit,
+    /// Whether the likelihood was exact all along
+    is_exact: bool,
 }
 
 /// Execute `tnbreg depvar [indepvars] [if] [in] [weight] [, ll(#|varname) dispersion(...) options]`.
@@ -2418,6 +2327,7 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     let mut vce_builder = VceOptionBuilder::default();
     let mut technique = Technique::default();
     let mut max_iter = 300usize;
+    let mut explicit_iterate = false;
     let mut level = DEFAULT_CONFIDENCE_LEVEL;
     let mut display = DisplayOptions::default();
 
@@ -2468,6 +2378,7 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
             vce_builder.set_cluster(resolve_single_var(session, c))?;
         } else if abbrev(&lower, "iterate", 4) {
             max_iter = parse_iterate(arg.as_deref())?;
+            explicit_iterate = true;
         } else if is_level_option(&lower) {
             level = parse_level_option(arg.as_deref())?;
         } else if let Some(dopt) = abbreviated_display_option(&lower) {
@@ -2480,6 +2391,7 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         }
     }
 
+    let tolerances = MlTolerances::from_options(opts_raw)?;
     if try_replay_cmd(session, "tnbreg", main_raw, level, display)? {
         return Ok(());
     }
@@ -2581,46 +2493,59 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
     let x = DesignRows::all(&entries, n, px).with_threads(threads);
     let cancel = session.cancel_token().clone();
 
-    // Comparison truncated Poisson fit (for ll_c and starting beta)
+    // Black-box Stata 19.5 (`trace`): the truncated Poisson model gives `e(ll_c)` and the slopes to
+    // start from, the model without regressors the constant and the dispersion.
     let counts = Counts::new(&data.y, threads);
-    let (b_pois_raw, _) = fit_poisson_quick(
-        &x,
-        &counts,
-        &data.w,
-        &off_vec,
+    let fit_from = |prob: &dyn MlProblem, b0| {
+        maximize_along_ml(prob, b0, max_iter, &tolerances, false, &cancel)
+    };
+    let untruncated = PoissonMl {
+        x: &x,
+        counts: &counts,
+        w: &data.w,
+        off: &off_vec,
         n,
-        px,
-        include_constant,
-        &cancel,
-    )?;
-    let (b_tpois, ll_tpois) = if trunc_vec.iter().all(|&t| t == 0) {
-        let ztp_prob = ZtpMl {
-            x: &x,
-            counts: &counts,
-            w: &data.w,
-            off: &off_vec,
-            n,
-            p: px,
+        p: px,
+    };
+    let truncated = ZtpMl {
+        x: &x,
+        counts: &counts,
+        limits: trunc_vec.iter().any(|&t| t > 0).then_some(&trunc_vec[..]),
+        w: &data.w,
+        off: &off_vec,
+        n,
+        p: px,
+    };
+    let start = untruncated.start(&truncated, &entries, include_constant);
+    let poisson = fit_from(&truncated, start)?;
+    let ll_tpois = poisson.derivs.ll;
+    // A `fit` that `or_from_elsewhere` checked, with the best of a few dispersions next to `b`.
+    let checked = |prob: &TnbregMl, fit: MlFit, simpler: f64, runaway: bool, b: &[f64]| {
+        let far = runaway || !(-6.0..=5.0).contains(&fit.b[prob.px]);
+        let moderate = || {
+            let starts = [-10.0, -5.0, -2.0, -1.0, 0.0, 1.0].map(|theta| {
+                let start = [b, &[theta]].concat();
+                (prob.loglik(&start).max(f64::NEG_INFINITY), start)
+            });
+            let best = starts.into_iter().max_by(|a, b| a.0.total_cmp(&b.0));
+            best.map_or_else(Vec::new, |(_, start)| start)
         };
-        let zfit = maximize_damped(&ztp_prob, b_pois_raw.clone(), max_iter, &cancel)?;
-        (zfit.b, zfit.derivs.ll)
-    } else {
-        // Fit general truncated Poisson (`Y > trunc_i`) by ML
-        let tp_prob = TruncPoisMl {
-            x: &entries,
-            y: &data.y,
-            trunc: &trunc_vec,
-            w: &data.w,
-            off: &off_vec,
-            n,
-            px,
+        let reach = |step: &[f64]| {
+            let index = prob.x.dots_from(&step[..prob.px]);
+            (0..n).fold(step[prob.px].abs(), |far, i| far.max(index(i, 0.0).abs()))
         };
-        let tp_fit = maximize_damped(&tp_prob, b_pois_raw, max_iter, &cancel)?;
-        (tp_fit.b, tp_fit.derivs.ll)
+        let call = MlCall {
+            max_iter,
+            tolerances: &tolerances,
+            cancel: &cancel,
+            reach: Some(&reach),
+        };
+        or_from_elsewhere(prob, fit, simpler, far, moderate, &call)
     };
 
     let prob = TnbregMl {
         disp,
+        as_stata: None,
         x: &x,
         counts: &counts,
         trunc: &trunc_vec,
@@ -2629,48 +2554,102 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         n,
         px,
     };
-    let mut best_th = -1.0;
-    let mut best_ll = f64::NEG_INFINITY;
-    let mut trial = b_tpois.clone();
-    trial.push(0.0);
-    for &th in &[-10.0, -5.0, -2.0, -1.0, 0.0, 1.0] {
-        trial[px] = th;
-        let v = prob.loglik(&trial);
-        if v > best_ll {
-            best_ll = v;
-            best_th = th;
-        }
-    }
-    let mut b0 = b_tpois.clone();
-    b0.push(best_th);
-    let mut fit = maximize_damped(&prob, b0, max_iter, &cancel)?;
-    let at_boundary = fit.derivs.ll <= ll_tpois + 1e-9 && fit.b[px] < -12.0;
-    if at_boundary {
-        fit.b[..px].copy_from_slice(&b_tpois[..px]);
-        fit.derivs = prob.derivs(&fit.b);
-    }
-
-    let ll_0 = if include_constant {
-        let ones = vec![1.0; n];
-        let one = DesignRows::all(&ones, n, 1).with_threads(threads);
-        let (b0_p, _) = fit_poisson_quick(&one, &counts, &data.w, &off_vec, n, 1, true, &cancel)?;
-        let prob0 = TnbregMl {
-            disp,
-            x: &one,
-            counts: &counts,
-            trunc: &trunc_vec,
-            w: &data.w,
-            off: &off_vec,
-            n,
-            px: 1,
-        };
-        let mut init0 = b0_p;
-        init0.push(-1.0);
-        let fit0 = maximize_damped(&prob0, init0, max_iter, &cancel)?;
-        Some(fit0.derivs.ll)
-    } else {
-        None
+    let ones = vec![1.0; n];
+    let prob0 = TnbregMl {
+        x: &DesignRows::all(&ones, n, 1).with_threads(threads),
+        px: 1,
+        ..prob
     };
+    // From the starts of the two models to the ends of their paths. A path is Stata's or that of the
+    // exact likelihood, but all that is made of its end is exact. `None` if Stata's path has no end
+    // and the other one may have. From the Poisson model there is no way back on Stata's path, even
+    // if large counts have a maximum close to it. Only loose tolerances may stop there.
+    let paths = |as_stata: bool| -> Result<Option<Paths>, SessionError> {
+        let differs = AtomicBool::new(false);
+        let path_of = |prob: &TnbregMl, b0: Vec<f64>| {
+            let path = TnbregMl {
+                as_stata: as_stata.then_some(&differs),
+                ..*prob
+            };
+            if as_stata && !path.loglik(&b0).is_finite() {
+                return Ok(None);
+            }
+            let fit = fit_from(&path, b0)?;
+            if !differs.load(Relaxed) {
+                return Ok(Some(fit));
+            }
+            let has_no_end = !fit.converged && !explicit_iterate;
+            if has_no_end || fit.b[prob.px] < AS_POISSON && !tolerances.is_loose() {
+                return Ok(None);
+            }
+            let derivs = prob.derivs_at_stop(&fit.b);
+            Ok::<_, SessionError>(Some(MlFit { derivs, ..fit }))
+        };
+        let mut start = poisson.b.clone();
+        let mut constant_only = None;
+        if include_constant {
+            let total = weighted_sum(data.y.iter().copied(), &data.w);
+            let exposed = weighted_sum(off_vec.iter().map(|off| off.exp()), &data.w);
+            let usual = (total / exposed).ln();
+            let Some(constant) = path_of(&prob0, vec![usual, 0.0])? else {
+                return Ok(None);
+            };
+            // The mean of the linear predictor without the offset is that of the model without
+            // regressors.
+            start[px - 1] = 0.0;
+            let index = x.dots_from(&start);
+            let slopes = weighted_sum((0..n).map(|i| index(i, 0.0)), &data.w);
+            drop(index);
+            let cons = constant.b[0] - slopes / data.w.iter().sum::<f64>();
+            let with_slopes = [&start[..px - 1], &[cons, constant.b[1]]].concat();
+            // Black-box: the better of the two, but Stata looks at the slopes without `ll()`, and
+            // never takes them with constant dispersion or with frequency weights other than 1.
+            let without_limit = TnbregMl {
+                trunc: &vec![0; n],
+                ..prob
+            };
+            let weighted =
+                weight_kind == Some(WeightKind::Frequency) && data.w.iter().any(|&w| w != 1.0);
+            let takes_slopes = matches!(disp, NbDispersion::Mean)
+                && !weighted
+                && without_limit.loglik(&with_slopes) > constant.derivs.ll;
+            start = match takes_slopes {
+                true => with_slopes,
+                false => [&vec![0.0; px - 1][..], &constant.b].concat(),
+            };
+            constant_only = Some((constant, usual));
+        } else {
+            start.push(0.0);
+        }
+        let full = path_of(&prob, start)?;
+        Ok(full.map(|full| Paths {
+            constant_only,
+            full,
+            is_exact: !differs.load(Relaxed),
+        }))
+    };
+    let Paths {
+        constant_only,
+        full,
+        ..
+    } = match paths(true)? {
+        Some(own) if own.full.converged || own.is_exact => own,
+        own => {
+            let exact = paths(false)?.expect("the exact path has an end");
+            // Without a maximum within `iterate()`, the steps are those of Stata.
+            own.filter(|_| !exact.full.converged).unwrap_or(exact)
+        }
+    };
+    let (mut ll_0, mut runaway) = (None, false);
+    if let Some((constant, usual)) = constant_only {
+        // The start of the full model is far out with it.
+        runaway = constant.b[0] < usual - 3.0;
+        let constant = checked(&prob0, constant, f64::NEG_INFINITY, runaway, &[usual])?;
+        ll_0 = Some(constant.derivs.ll);
+    }
+    let simpler = ll_0.map_or(ll_tpois, |ll_0| ll_0.max(ll_tpois));
+    let fit = checked(&prob, full, simpler, runaway, &poisson.b)?;
+    let failed = !fit.converged && !explicit_iterate;
 
     let p = px + 1;
     let w_kind = data.weight.as_ref().map(|w| w.kind);
@@ -2680,7 +2659,7 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         _ => None,
     };
     let scores = if needs_scores(&vce) {
-        prob.scores(&fit.b)
+        prob.scores_at_stop(&fit)
     } else {
         Vec::new()
     };
@@ -2762,7 +2741,7 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         "converged",
         if fit.converged { 1.0 } else { 0.0 },
     );
-    put(&mut scalars, "rc", 0.0);
+    put(&mut scalars, "rc", if failed { 430.0 } else { 0.0 });
     match disp {
         NbDispersion::Mean => put(&mut scalars, "alpha", fit.b[px].exp()),
         NbDispersion::Constant => put(&mut scalars, "delta", fit.b[px].exp()),
@@ -2794,11 +2773,7 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         ],
     );
     if matches!(vce, VceSpec::Oim | VceSpec::Opg) {
-        let chi2_c = if at_boundary {
-            0.0
-        } else {
-            (2.0 * (fit.derivs.ll - ll_tpois)).max(0.0)
-        };
+        let chi2_c = (2.0 * (fit.derivs.ll - ll_tpois)).max(0.0);
         put(&mut scalars, "ll_c", ll_tpois);
         put(&mut scalars, "chi2_c", chi2_c);
         macros.insert("chi2_ct".to_string(), "LR".to_string());
@@ -2844,7 +2819,8 @@ fn exec_tnbreg_inner(session: &mut StataSession, rest: &str) -> Result<(), Sessi
         ml_model: None,
         anova_state: None,
     };
-    res.publish_owned_with_display(session, level, display)
+    res.publish_owned_with_display(session, level, display)?;
+    not_converged(failed)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -4844,8 +4820,7 @@ pub(crate) fn nb_ln_surv(trunc: u64, mu: f64, disp_val: f64, is_constant_disp: b
     } else {
         NbDispersion::Mean
     };
-    let (ln_s, _, _) = tnb_surv_and_grad(trunc as usize, eta, theta, disp);
-    ln_s
+    above_limit(trunc as usize, eta, theta, disp)[0]
 }
 
 /// `1 / alpha` and the probability of a success.
@@ -4968,19 +4943,18 @@ pub(crate) fn nb_cond_mean(trunc: u64, mu: f64, disp_val: f64, is_constant_disp:
         let ln_den = ln_reg_gamma_p((trunc + 1) as f64, mu);
         return mu * (ln_num - ln_den).exp();
     }
-    let r = if is_constant_disp {
-        mu / disp_val
+    let disp = if is_constant_disp {
+        NbDispersion::Constant
     } else {
-        1.0 / disp_val
+        NbDispersion::Mean
     };
-    let p = mu / (mu + r);
-    if trunc == 0 {
-        let ln_den = ln_reg_beta_i(p, 1.0, r);
-        return mu * (-ln_den).exp();
-    }
-    let ln_num = ln_reg_beta_i(p, trunc as f64, r + 1.0);
-    let ln_den = ln_reg_beta_i(p, (trunc + 1) as f64, r);
-    mu * (ln_num - ln_den).exp()
+    let shape = Shape::new(mu, disp_val, disp);
+    let ln_below = match trunc.checked_sub(1) {
+        // `y P(Y = y)` is `mu` times the probability of `y - 1` with one more success.
+        Some(below) => shape.one_more().above(below as usize)[0],
+        None => 0.0,
+    };
+    mu * (ln_below - shape.above(trunc as usize)[0]).exp()
 }
 
 /// Normal censored/truncated expectation helpers for `tobit` / `intreg` / `truncreg` `predict`.
@@ -5050,7 +5024,7 @@ mod tests {
             NbDispersion::Mean => nb2_obs_derivs(y, eta, theta),
             NbDispersion::Constant => nb1_obs_derivs(y, eta, theta),
         };
-        let (ln_surv, ds_eta, ds_th) = tnb_surv_and_grad(trunc, eta, theta, disp);
+        let [ln_surv, ds_eta, ds_th, ..] = above_limit(trunc, eta, theta, disp);
         (base_ll - ln_surv, d_eta - ds_eta, d_th - ds_th)
     }
 
@@ -5075,6 +5049,7 @@ mod tests {
         for disp in [NbDispersion::Mean, NbDispersion::Constant] {
             let model = TnbregMl {
                 disp,
+                as_stata: None,
                 x: &x,
                 counts: &counts,
                 trunc: &trunc,
@@ -5096,11 +5071,8 @@ mod tests {
                     model.rows(&b, untruncated.as_ref(), rows.clone(), &mut alone);
                     for (k, i) in rows.enumerate() {
                         let eta = off[i] + x.row(i)[0] * b[0];
-                        let (ll, d_eta, d_theta) =
-                            tnb_obs_ll_and_grad(y[i], trunc[i], eta, theta, disp);
-                        let second = second_derivatives(y[i], trunc[i], eta, theta, disp);
                         let case = format!("{disp:?} y {} above {} {eta} {theta}", y[i], trunc[i]);
-                        let expected = [ll, d_eta, d_theta, second[0], second[1], second[2]];
+                        let expected = tnb_row(y[i], trunc[i], eta, theta, disp);
                         for (term, expected) in expected.iter().enumerate() {
                             let same = |got: f64| {
                                 got.to_bits() == expected.to_bits()
@@ -5117,49 +5089,24 @@ mod tests {
         }
     }
 
-    /// The second derivatives of one row, times -1, as differences of the exact first ones or, with
-    /// a truncation above 0, of the probability.
-    fn second_derivatives(
-        y: f64,
-        trunc: usize,
-        eta: f64,
-        theta: f64,
-        disp: NbDispersion,
-    ) -> [f64; 3] {
-        let surv = |eta: f64, theta: f64| tnb_surv_and_grad(trunc, eta, theta, disp);
-        let (_, _, _, ee, et, tt) = match disp {
+    /// The log likelihood of one row, its first derivatives, and the second ones times -1.
+    fn tnb_row(y: f64, trunc: usize, eta: f64, theta: f64, disp: NbDispersion) -> [f64; 6] {
+        let (ll, d_eta, d_theta, ee, et, tt) = match disp {
             NbDispersion::Mean => nb2_obs_derivs(y, eta, theta),
             NbDispersion::Constant => nb1_obs_derivs(y, eta, theta),
         };
-        let (h, h_t) = (1e-5, 1e-4);
-        let inv2 = 0.5 / h;
-        if trunc == 0 || theta.clamp(-35.0, 35.0).exp() < 1e-12 {
-            let (_, ep, tp) = surv(eta + h, theta);
-            let (_, em, tm) = surv(eta - h, theta);
-            let (_, e_up, t_up) = surv(eta, theta + h);
-            let (_, e_down, t_down) = surv(eta, theta - h);
-            let s_ee = (ep - em) * inv2;
-            let s_et = 0.5 * ((tp - tm) * inv2 + (e_up - e_down) * inv2);
-            let s_tt = (t_up - t_down) * inv2;
-            return [s_ee - ee, s_et - et, s_tt - tt];
+        let own = [ll, d_eta, d_theta, ee, et, tt];
+        let mut above = above_limit(trunc, eta, theta, disp);
+        let mut mu = [0.0; ROWS];
+        mu[0] = eta.exp();
+        let mut firsts = [[0.0; ROWS]; 3];
+        if trunc == 0 && !ln_positive(disp, theta, &mu[..1], &mut firsts)[0] {
+            (0..3).for_each(|at| above[at] = firsts[at][0]);
         }
-        let inv_h2 = 1.0 / (h_t * h_t);
-        let inv_4h2 = 0.25 / (h * h_t);
-        let (ln_s, _, _) = surv(eta, theta);
-        let value = |eta: f64, theta: f64| surv(eta, theta).0;
-        let s_ee = match disp {
-            NbDispersion::Mean => (surv(eta + h, theta).1 - surv(eta - h, theta).1) * inv2,
-            NbDispersion::Constant => {
-                (value(eta + h_t, theta) - 2.0 * ln_s + value(eta - h_t, theta)) * inv_h2
-            }
-        };
-        let s_tt = (value(eta, theta + h_t) - 2.0 * ln_s + value(eta, theta - h_t)) * inv_h2;
-        let s_et = (value(eta + h, theta + h_t)
-            - value(eta + h, theta - h_t)
-            - value(eta - h, theta + h_t)
-            + value(eta - h, theta - h_t))
-            * inv_4h2;
-        [s_ee - ee, s_et - et, s_tt - tt]
+        std::array::from_fn(|at| {
+            let difference = own[at] - above[at];
+            if at > 2 { -difference } else { difference }
+        })
     }
 
     #[test]
@@ -5199,10 +5146,10 @@ mod tests {
             "expected 200002.0, got {cm_huge}"
         );
         // Large Poisson truncation: mu=1000, ll=999 => no exp(-mu) underflow
-        let (ln_s_p, ds_p, _) = tnb_surv_and_grad(999, 1000.0_f64.ln(), -35.0, NbDispersion::Mean);
+        let [ln_s_p, ds_p, ..] = above_limit(999, 1000.0_f64.ln(), -35.0, NbDispersion::Mean);
         assert!(ln_s_p.is_finite() && ln_s_p < -0.6 && ln_s_p > -0.75);
-        let fd_p = (tnb_surv_and_grad(999, 1000.0_f64.ln() + h, -35.0, NbDispersion::Mean).0
-            - tnb_surv_and_grad(999, 1000.0_f64.ln() - h, -35.0, NbDispersion::Mean).0)
+        let fd_p = (above_limit(999, 1000.0_f64.ln() + h, -35.0, NbDispersion::Mean)[0]
+            - above_limit(999, 1000.0_f64.ln() - h, -35.0, NbDispersion::Mean)[0])
             / (2.0 * h);
         assert!((ds_p - fd_p).abs() < 1e-5, "ds_p={ds_p} fd_p={fd_p}");
         // Large NB2 truncation gradient check: mu=1010, alpha=0.5, ll=999

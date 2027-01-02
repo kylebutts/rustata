@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "case_id": "export_excel_number_formats_and_keepcellfmt",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 2,
+      "variables": [
+        {
+          "name": "v1",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.0f",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v2",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%8.0fc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v3",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.1fc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v4",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.2f",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v5",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.2fc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v6",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v7",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.0gc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v8",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.2e",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v9",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9.3e",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v10",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9,2f",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v11",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%9,0fc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v12",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%td",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "v13",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%tc",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20001.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20002.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "out.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %14.2f <20001> <20002>\n  E int %14.2fc <20001> <20002>\n  F int %10.0g <20001> <20002>\n  G int %10.0gc <20001> <20002>\n  H int %10.2e <20001> <20002>\n  I int %10.0g <20001> <20002>\n  J int %10.0g <20001> <20002>\n  K int %10.0g <20001> <20002>\n  L int %tdnn/dd/CCYY <20001> <20002>\n  M double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nout.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %10.0g <20001> <20002>\n  E int %10.0g <20001> <20002>\n  F int %10.0g <20001> <20002>\n  G int %10.0g <20001> <20002>\n  H int %10.0g <20001> <20002>\n  I int %10.0g <20001> <20002>\n  J int %10.0g <20001> <20002>\n  K int %10.0g <20001> <20002>\n  L int %tdnn/dd/CCYY <20001> <20002>\n  M double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %14.2f <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xlsx  0 2\n  A int %td <-1915> <-1914>\n  B int %td <-1915> <-1914>\n  C int %td <-1915> <-1914>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %14.2f <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %14.2f <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xlsx  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nout.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %14.2f <20001> <20002>\n  E int %14.2fc <20001> <20002>\n  F int %10.0g <20001> <20002>\n  G int %10.0gc <20001> <20002>\n  H int %10.2e <20001> <20002>\n  I int %10.0g <20001> <20002>\n  J int %10.0g <20001> <20002>\n  K int %10.0g <20001> <20002>\n  L int %tdnn/dd/CCYY <20001> <20002>\n  M double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nout.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %10.0g <20001> <20002>\n  E int %10.0g <20001> <20002>\n  F int %10.0g <20001> <20002>\n  G int %10.0g <20001> <20002>\n  H int %10.0g <20001> <20002>\n  I int %10.0g <20001> <20002>\n  J int %10.0g <20001> <20002>\n  K int %10.0g <20001> <20002>\n  L int %tdnn/dd/CCYY <20001> <20002>\n  M double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %14.2f <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xls  0 2\n  A int %td <-1915> <-1914>\n  B int %td <-1915> <-1914>\n  C int %td <-1915> <-1914>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %14.2f <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %14.2f <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\nnew.xls  0 2\n  A int %10.0g <20001> <20002>\n  B int %10.0g <20001> <20002>\n  C int %10.0g <20001> <20002>\n  D int %tdnn/dd/CCYY <20001> <20002>\n  E double %tcnn/dd/ccYY_hh:MM <20001> <20002>\n",
+    "output_files": {},
+    "completed": true
+  }
+}

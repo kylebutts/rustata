@@ -292,7 +292,8 @@ fn program_define_and_nested_calls_isolate_local_frames_while_sharing_globals_sc
         )
         .unwrap();
 
-    assert_eq!(session.r_returns().get_macro("child_saw"), Some(""));
+    // Black-box Stata 19.5: `return local` without a text stores nothing.
+    assert_eq!(session.r_returns().get_macro("child_saw"), None);
     assert_eq!(session.r_returns().get_macro("child_x"), Some("inner_x"));
     assert_eq!(session.local_macro("x"), Some("outer_x"));
     assert_eq!(session.local_frame_depth(), 1);

@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "case_id": "old_parse_and_small_helpers",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 3,
+      "variables": [
+        {
+          "name": "x",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "text",
+          "storage_type": {
+            "kind": "str",
+            "width": 1
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "a"
+            },
+            {
+              "kind": "str",
+              "value": "a"
+            },
+            {
+              "kind": "str",
+              "value": "a"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [
+        {
+          "target": "_dta",
+          "name": "_TSdelta",
+          "value": "+1.0000000000000X+000"
+        },
+        {
+          "target": "_dta",
+          "name": "_TSitrvl",
+          "value": "1"
+        },
+        {
+          "target": "_dta",
+          "name": "_TStvar",
+          "value": "x"
+        },
+        {
+          "target": "_dta",
+          "name": "tis",
+          "value": "x"
+        }
+      ],
+      "sort_keys": [
+        "x"
+      ],
+      "unordered_tie_keys": null
+    },
+    "stdout": "req ex;opt;;;x if y == 2 | 0\n  v=x if=if y == 2 in= w= e= u=\nreq ex;opt nopre;;;x if y == 2 | 0\n  v=x if=y == 2 in= w= e= u=\nreq ex;opt noprefix;;;x | 0\n  v=x if= in= w= e= u=\nreq ex;req pre;;;x | 100\n  \nreq ex;other;;;x | 197\n  \nreq ex;opt;aweight fweight;;x [fw=y] | 0\n  v=x if= in= w=fweight e== y u=\nreq ex;opt;aweight noprefix;;x [w=y] in 1/2 | 0\n  v=x if= in=in 1/2 w=aweight e=y u=\nreq ex;opt;aweight noprefix;;x [fw=y] | 101\n  \nreq ex;opt;fweight pre;;x [fw=y] | 0\n  v=x if= in= w=fweight e== y u=\nreq ex;opt;;opt;x using f | 0\n  v=x if= in= w= e= u=using f\nreq ex;opt;;req nopre;x using f | 0\n  v=x if= in= w= e= u=f\nopt ex none;opt;;; | 0\n  v= if= in= w= e= u=\nnone;opt;;; | 0\n  v= if= in= w= e= u=\nopt;opt;;; | 0\n  v=x y if= in= w= e= u=\nex;opt;;; | 0\n  v=x y if= in= w= e= u=\nreq ex max(1);opt;;;x y | 103\n  \nreq ex;opt;opt aweight;;x [fw=y] | 101\n  \nreq ex;opt;opt;;x | 0\n  v=x if= in= w= e= u=\nreq new max(1);opt;;;made | 0\n  v=made if= in= w= e= u=\nadd double p q | 0 | p q | \nadd str5 r | 0 | r | \nadd s | 0 | s | \nadd byte(u v) long w | 0 | u v w | \nx float\ny float\nmade float\np double\nq float\nr str5\ns float\nu byte\nv byte\nw long\nsvyset, srs | 0 | _n, singleunit(missing) vce(linearized) | \nsvyset x, srs | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset [pw=y], srs | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, srs srs | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, SRS | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, srs strata(y) | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, srs clear | 0 | _n, singleunit(missing) vce(linearized) | \nsvyset, srs clear clear | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, srs clear(x) | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, srs singleunit(certainty) | 0 | _n, singleunit(certainty) vce(linearized) | \nsvyset, srs vce(linearized) | 0 | _n, singleunit(missing) vce(linearized) | \nsvyset, srs dof(5) | 0 | _n, dof(5) singleunit(missing) vce(linearized) | \nsvyset, srs psu(y) | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\nsvyset, sr | 198 | x [pweight= y], singleunit(missing) vce(linearized) | x\n_prefix_footnote | 0 regress\n_prefix_footnote, any | 0 regress\n_prefix_footnote x | 101 regress\n2.4885\n3.9165\n7.6230\n1.6275\n0.8085\n1.0080\n0.5565\n1.9320\n1.1130\n1.4595\n0.0000\n1.7640\n3.3285\n3.8325\n4.1160\n1.1130\n1.5645\n2.8770\n1.1865\n3.7170\n0.5565\n0.5565\n1.0080\n1.0080\n1.1130\n0.5565\n4.4730\n2.0685 3.5175\n198 1.6275\n2.9715\ntsunab text | 0 text\ntsunab L.text | 109 \ntsunab L(1/2).text | 109 \ntsunab L(1/2)(y text) | 109 \ntsunab (L.text) | 109 \ntsunab D.text y | 109 \ntsunab L.(y text) | 109 \ntsunab (y L.text) | 109 \ntsunab y#L.text | 101 \nfvunab text | 0 text\nfvunab L.text | 109 \nfvunab L(1/2).text | 109 \nfvunab L(1/2)(y text) | 0 L.y L2.y L.text L2.text\nfvunab (L.text) | 109 \nfvunab D.text y | 109 \nfvunab L.(y text) | 0 L.y L.text\nfvunab (y L.text) | 109 \nfvunab y#L.text | 109 \n",
+    "output_files": {},
+    "completed": true
+  }
+}

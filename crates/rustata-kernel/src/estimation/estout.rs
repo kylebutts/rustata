@@ -23,12 +23,10 @@ use crate::estimation::esttab_tex::{
     AtNames, Cell, Format, MatrixSpec, NumFmt, Opts, StarLevel, StatRow, ci_critical_value,
     current_datetime_stamp, depvar_of, exec_markup, fmt_num, grid_cols, has_stat_star,
     joined_words, lookup_model_scalar, matrix_of, model_stores, occurrence_key, read_call,
-    set_table_returns, star_legend, stars_for, stat_text, strip_flags, strip_leading_zero,
-    term_label, two_sided_p, words, write_output,
+    residual_df, set_table_returns, star_legend, stars_for, stat_text, strip_flags,
+    strip_leading_zero, term_label, two_sided_p, words, write_output,
 };
-use crate::session::{
-    MatrixCell, ReturnStore, SessionError, StataMissing, StataScalar, StataSession,
-};
+use crate::session::{MatrixCell, ReturnStore, SessionError, StataMissing, StataSession};
 
 #[derive(Debug, Clone)]
 struct ModelSnapshot {
@@ -1314,10 +1312,7 @@ fn snapshot_from_store(
     };
     let store = &store;
     let depvar = depvar_of(store).to_string();
-    let df_r = store.get_scalar("df_r").and_then(|s| match s {
-        StataScalar::Float(v) if v.is_finite() && *v > 0.0 => Some(*v),
-        _ => None,
-    });
+    let df_r = residual_df(store);
 
     // Collect every 1 x k `e()` matrix so `estpost` statistics (`mean`, `sd`, `min`, `max`,
     // `count`, `rho`, etc.) can be rendered by `cells(...)` even without `e(b)` / `e(V)`.

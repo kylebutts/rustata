@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "case_id": "result_names_of_a_fit",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": null,
+    "stdout": "Number of observations (_N) was 0, now 50.\nscalar N = 5\n  <5> 0 1 0 0\n   294.0851  1.019586  .0594549\nlocal N 77\n  <77> 111 0 1 0\n   294.0851  1.019586  .0594549\nlocal N\n  <> 111 0 0 0\n   294.0851  1.019586  .0594549\nscalar b = 5\n  <5> 0 1 0 1\n   294.0851  1.019586  .0594549\nlocal b 77\n  <77> 111 0 1 1\n   294.0851  1.019586  .0594549\nlocal b\n  <matrix> 111 0 0 1\n   294.0851  1.019586  .0594549\nscalar V = 5\n  <5> 0 1 0 1\n   294.0851  1.019586  .0594549\nlocal V 77\n  <77> 111 0 1 1\n   294.0851  1.019586  .0594549\nlocal V\n  <matrix> 111 0 0 1\n   294.0851  1.019586  .0594549\nscalar depvar = 5\n  <5> 0 1 0 0\n   294.0851  1.019586  .0594549\nlocal depvar 77\n  <77> 111 0 1 0\n   294.0851  1.019586  .0594549\nlocal depvar\n  <> 111 0 0 0\n   294.0851  1.019586  .0594549\nscalar cmd = 5\n  <5> 0 1 0 0\n   294.0851  1.019586  .0594549\nlocal cmd 77\n  <77> 111 0 1 0\n   294.0851  1.019586  .0594549\nlocal cmd\n  <> 111 0 0 0\n   294.0851  1.019586  .0594549\n20\n",
+    "output_files": {},
+    "completed": true
+  }
+}

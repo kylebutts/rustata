@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "case_id": "estpost_tests_refuse_weights",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": null,
+    "stdout": "[aw], : 0 estpost 24 .         .\n[iw], : 0 estpost 60 .         .\n[pw], : 101 regress 24 .         .\n[fw], : 0 estpost 60 .         .\n[aw], chi2: 406 regress 24 .         .\n[iw], chi2: 198 regress 24 .         .\n[pw], chi2: 101 regress 24 .         .\n[fw], chi2: 0 estpost 60 .50917874         .\n[aw], lrchi2: 406 regress 24 .         .\n[iw], lrchi2: 198 regress 24 .         .\n[pw], lrchi2: 101 regress 24 .         .\n[fw], lrchi2: 0 estpost 60 .         .\n[aw], gamma: 406 regress 24 .         .\n[iw], gamma: 198 regress 24 .         .\n[pw], gamma: 101 regress 24 .         .\n[fw], gamma: 0 estpost 60 .   0.11883\n[aw], taub: 406 regress 24 .         .\n[iw], taub: 198 regress 24 .         .\n[pw], taub: 101 regress 24 .         .\n[fw], taub: 0 estpost 60 .         .\n[aw], chi2 nototal: 406 regress 24 .         .\n[iw], chi2 nototal: 198 regress 24 .         .\n[pw], chi2 nototal: 101 regress 24 .         .\n[fw], chi2 nototal: 0 estpost 60 .50917874         .\n[aw], missing gamma: 406 regress 24 .         .\n[iw], missing gamma: 198 regress 24 .         .\n[pw], missing gamma: 101 regress 24 .         .\n[fw], missing gamma: 0 estpost 60 .   0.11883\na longname [aw=w] if x > 99, chi2: 2000 fweight 60\na longname [aw=-w], chi2: 402 fweight 60\na c [aw=w], exact: 406 fweight 60\na c [iw=w], exact: 198 fweight 60\na [aw=w]: 0 aweight 24\na longname [w=w], chi2: 0 fweight 60\n",
+    "output_files": {},
+    "completed": true
+  }
+}

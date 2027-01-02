@@ -48,7 +48,8 @@
 //! Features without a black-box-verified native implementation fail loudly with a named
 //! `_rc = 199`: `gcollapse labelprogram()`, `gegen ..., fill()`, `greshape spread|gather`,
 //! `greshape long ..., dropmiss`/`match()` other than `num`, `glevelsof ..., gen()`/`numfmt()`,
-//! `gstats` subcommands other than `sum`/`tab`/`winsor` (and `gstats sum ..., tab`),
+//! `gstats` subcommands other than `sum`/`tab`/`winsor`, `gstats sum ..., tab` and the options of
+//! its table, `gstats tab` outside `quietly` and its statistics (only the groups are counted),
 //! `gquantiles`, and `fasterxtile ..., by()`. The bare `gtools` meta-command is not handled
 //! here (it stays on the package-mirror companion stub).
 
@@ -621,7 +622,8 @@ impl GStat {
     }
 }
 
-fn ordinal_suffix(v: f64) -> &'static str {
+/// `st` for 1, `th` for 11.
+pub(crate) fn ordinal_suffix(v: f64) -> &'static str {
     if v.fract() != 0.0 {
         return "th";
     }
@@ -2403,11 +2405,10 @@ fn gstats_sum(session: &mut StataSession, tail: &str) -> Result<(), SessionError
             "nodetail" => nodetail = true,
             "meanonly" => meanonly = true,
             "tab" | "tabstat" => return Err(unsupported("gstats sum, tab")),
-            "detail" | "d" | "separator" | "format" | "nolabels" | "noprint" | "matasave"
-            | "pooled" | "nosep" => {
-                if name == "pooled" || name == "matasave" {
-                    return Err(unsupported(&format!("gstats sum, {name}")));
-                }
+            "detail" | "d" | "noprint" => {}
+            // `separator()` and `format` change only the table, which is not printed here.
+            "separator" | "format" | "matasave" | "pooled" => {
+                return Err(unsupported(&format!("gstats sum, {name}")));
             }
             _ if is_noop_option(&opt) => {}
             _ => return Err(bad_option(&opt)),
@@ -2492,11 +2493,9 @@ fn gstats_tab(session: &mut StataSession, tail: &str) -> Result<(), SessionError
         let name = opt.name.to_ascii_lowercase();
         match name.as_str() {
             "by" if opt.arg.is_some() => by_raw = Some(opt_text(&opt)),
-            "s" | "stat" | "stats" | "statistics" | "c" | "col" | "columns" | "format"
-            | "noseparator" | "pretty" | "labelwidth" | "nolabels" | "matasave" | "pooled" => {
-                if name == "matasave" || name == "pooled" {
-                    return Err(unsupported(&format!("gstats tab, {name}")));
-                }
+            "s" | "stat" | "stats" | "statistics" | "columns" | "format" | "noseparator"
+            | "pretty" | "labelwidth" | "matasave" | "pooled" => {
+                return Err(unsupported(&format!("gstats tab, {name}")));
             }
             _ if is_noop_option(&opt) => {}
             _ => return Err(bad_option(&opt)),
@@ -2514,6 +2513,10 @@ fn gstats_tab(session: &mut StataSession, tail: &str) -> Result<(), SessionError
     apply_weights(session, weight.as_ref(), &mut mask)?;
     let rows = rows_of(&mask);
     let groups = sorted_groups(session.dataset(), &by_vars, &rows, session.processors());
+    // Under `quietly` all that the command leaves is the number and the size of the groups.
+    if session.output_enabled() {
+        return Err(unsupported("gstats tab: the table of statistics"));
+    }
     session.r_returns_mut().clear();
     post_group_shape(session, &groups);
     Ok(())

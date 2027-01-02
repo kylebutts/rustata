@@ -237,6 +237,68 @@ estat vce
     printed("coefficient_covariances", calls);
 }
 
+/// `r(V)` of `estat vce` keeps omitted terms and empty cells, and leaves out base levels. Without the
+/// base level of a factor, its first level is a `bn` level.
+#[test]
+fn stored_coefficient_covariances() {
+    let calls = r#"
+clear
+set seed 3
+quietly set obs 200
+generate double x = rnormal()
+generate double x2 = 2 * x
+generate int g = mod(_n, 3) + 1
+generate int h = mod(_n, 4) + 1
+generate double y = x + g + rnormal()
+generate byte d = y > 2
+quietly regress y x x2 i.g
+quietly estat vce
+matrix A = r(V)
+matrix A = A[1..., 1]
+quietly estat vce, correlation
+matrix B = r(V)
+matrix B = B[1..., 1]
+quietly logit d x x2 ib2.g
+quietly estat vce
+matrix C = r(V)
+matrix C = C[1..., 1]
+quietly drop if g == 3 & h == 4
+quietly regress y i.g##i.h
+quietly estat vce
+matrix D = r(V)
+matrix D = D[1..., 1]
+quietly drop if (g == 1 & h == 3) | (g == 2 & h == 1)
+quietly regress y x i.g#i.h
+quietly estat vce
+matrix E = r(V)
+matrix E = E[1..., 1]
+quietly regress y i.g##c.x i.g##c.x2
+quietly estat vce
+matrix F = r(V)
+matrix F = F[1..., 1]
+generate byte two = x > 0
+generate byte d2 = y > 3
+generate id = ceil(_n / 10)
+bysort id: generate time = _n
+quietly xtset id time
+local n 0
+foreach fit in "regress y i.two##c.x" "regress y 2.g 3.g" "regress y x iL.g" "regress y x i.g iL.g" ///
+    "regress y x iL.g i.g#c.x2" "biprobit (d = i.g) (d2 = i.g#c.x)" "biprobit (d = i.g) (d2 = 2.g)" {
+    quietly `fit'
+    quietly vce
+    matrix G`++n' = r(V)
+    matrix G`n' = G`n'[1..., 1]
+}
+"#;
+    let case = DiffCase::new("estat_vce_omitted_terms", calls)
+        .require_matrices([
+            "A", "B", "C", "D", "E", "F", "G1", "G2", "G3", "G4", "G5", "G6", "G7",
+        ])
+        .tolerances(1e-9, 1e-7);
+    run_case_from_env(&case, &GoldenStore::workspace_default())
+        .unwrap_or_else(|e| panic!("{} parity failed: {e:?}", case.case_id));
+}
+
 #[test]
 fn estimation_samples() {
     let calls = r#"

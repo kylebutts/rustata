@@ -336,3 +336,86 @@ try_all
         &format!("{PROGRAMS}{script}"),
     );
 }
+
+/// The option `favor()` of `reshape`, and what the commands without arguments check.
+#[test]
+fn reshape_takes_favor_and_checks_notes() {
+    let script = r#"
+program after
+    local rc = _rc
+    quietly ds
+    display `"`0': `rc' "' _N " `r(varlist)' [`: char _dta[ReS_favor]'] [`: char _dta[ReS_ver]']"
+end
+program small
+    args string
+    clear
+    quietly set obs 6
+    generate id = ceil(_n / 2)
+    generate t = mod(_n - 1, 2) + 1
+    generate y = _n
+    if "`string'" != "" quietly tostring t, replace
+end
+foreach option in "favor(memory)" "favor(speed)" "favor()" "favor( memory )" `"favor("speed")"' "favor(mem)" "favor(speed memory)" "fav(speed)" "favor" "favor(speed) favor(memory)" {
+    foreach before in "" memory speed {
+        foreach values in "" "2 7" "7 2" "7" "7 8" {
+            small
+            if "`before'" != "" reshape favor `before'
+            capture reshape wide y, i(id) j(t `values') `option'
+            after `"`before' j(t `values') `option'"'
+        }
+        capture reshape long
+        after "  long"
+    }
+    small
+    quietly reshape wide y, i(id) j(t)
+    capture reshape long y, i(id) j(t) `option'
+    after `"long `option'"'
+}
+foreach string in "" string {
+    foreach values in "7" "7 8" "1" "1 7" {
+        small `string'
+        quietly reshape wide y, i(id) j(t) `string'
+        quietly reshape long
+        char _dta[ReS_jv] "`values'"
+        capture reshape wide
+        after "`string' values `values'"
+    }
+    foreach note in "" " " "0" "1" "x" {
+        small `string'
+        quietly reshape wide y, i(id) j(t) `string'
+        quietly reshape long
+        char _dta[ReS_str] "`note'"
+        capture reshape long
+        after "`string' note <`note'> long"
+        capture reshape wide
+        after "`string' note <`note'> wide"
+    }
+}
+foreach value in " " " 1" "1 " "1 2" "" {
+    small string
+    quietly reshape wide y, i(id) j(t) string
+    quietly reshape long
+    quietly replace t = "`value'" in 2
+    capture reshape long
+    after "value <`value'>"
+}
+foreach option in "" "favor(memory)" "favor(speed)" {
+    foreach call in "wide y, i(id) j(t)" "wide y, i(none) j(t)" "wide y, i(id) j(t) string" "wide none, i(id) j(t)" "wide y, i(id) j(t 7)" "long y, i(id) j(t)" "long y, i(none) j(u)" {
+        small
+        quietly replace t = 1 in 2
+        reshape favor memory
+        quietly save clean, replace
+        quietly use clean, clear
+        capture reshape `call' `option'
+        after "`call' `option' `=c(changed)'"
+    }
+}
+foreach command in "clear" "favor speed" "i id" "j t" "xij y" "query" {
+    quietly use clean, clear
+    quietly reshape `command'
+    display "`command' " c(changed)
+}
+clear
+"#;
+    check("reshape_takes_favor_and_checks_notes", script);
+}

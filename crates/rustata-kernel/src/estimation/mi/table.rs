@@ -301,6 +301,8 @@ impl Report<'_> {
             depvar: self.text("depvar"),
             titles: self.titles(),
             percent: false,
+            legend: false,
+            errors: None,
             offsets: [offset.unwrap_or_default(), self.text("offset2")],
             base_outcome: base,
             variances: (0..k).filter_map(|j| v.get(j * (k + 1)).copied()).collect(),

@@ -125,6 +125,28 @@ pub(super) fn typed_command(text: &str) -> Result<String, SessionError> {
     }
 }
 
+const OPERATORS: [char; 12] = ['+', '-', '*', '/', '^', '<', '>', '&', '|', '!', '~', '='];
+
+/// Whether there is an operator outside parentheses. Only `/` can be in a list without them.
+fn has_operator(list: &str) -> bool {
+    let list = list.replace("==", "~");
+    let mut operators = "+-*^<>&|!~,".chars();
+    operators.any(|c| find_top_level(&list, c).is_some())
+}
+
+/// Whether the text before a quote ends in an operator, as `s==`. A single `=` follows a name.
+fn ends_in_operator(text: &str) -> bool {
+    let text = text.trim_end();
+    let text = text.strip_suffix('=').unwrap_or(text);
+    text.ends_with(OPERATORS)
+}
+
+/// Whether the text behind a quote starts with an operator. A single `=` follows a name.
+fn starts_with_operator(text: &str) -> bool {
+    let text = text.trim_start();
+    text.starts_with(OPERATORS) && (text.starts_with("==") || !text.starts_with('='))
+}
+
 /// The expression list without the quotes that can be around any piece of it.
 pub(super) fn unquoted_list(list: &str) -> Result<String, SessionError> {
     let (mut out, mut rest, mut depth) = (String::new(), list, 0);
@@ -132,6 +154,14 @@ pub(super) fn unquoted_list(list: &str) -> Result<String, SessionError> {
         rest = match leading_quote(rest) {
             Some((piece, _)) if depth == 0 && find_top_level(piece, ',').is_some() => {
                 return Err(fail(7, "',' found where expression expected"));
+            }
+            Some((piece, behind))
+                if depth == 0
+                    && (has_operator(piece)
+                        || ends_in_operator(&out)
+                        || starts_with_operator(behind)) =>
+            {
+                return Err(fail(198, "expression list invalid"));
             }
             Some((piece, rest)) if depth == 0 => {
                 out.push_str(quoted_list(piece)?);
@@ -206,17 +236,55 @@ fn check_names(stats: &[Stat]) -> Result<(), SessionError> {
     Ok(())
 }
 
+/// The list of `statsby` and `rolling` without its quotes. `rc` is the error where a parenthesis
+/// follows a piece in quotes.
+pub(super) fn group_list(list: &str, rc: i32) -> Result<String, SessionError> {
+    if !list.contains('"') {
+        return Ok(list.to_string());
+    }
+    let invalid = |rc| Err(fail(rc, "expression list invalid"));
+    let (mut rest, mut depth) = (list, 0);
+    while let Some(c) = rest.chars().next() {
+        rest = match leading_quote(rest) {
+            Some((piece, behind)) if depth == 0 => {
+                let (piece, next) = (piece.trim(), behind.trim_start());
+                if next.starts_with('(') {
+                    return invalid(rc);
+                } else if piece.ends_with('=') {
+                    return invalid(7);
+                } else if matches!(piece, "_b" | "_se") && next.starts_with('=') {
+                    return invalid(198);
+                } else if piece.contains(")/") && find_top_level(piece, '/').is_some() {
+                    return invalid(111);
+                } else if piece.starts_with('(') && find_top_level(&piece[1..], ':').is_some() {
+                    return invalid(if piece.contains(['=', '[']) { 198 } else { 133 });
+                }
+                behind
+            }
+            found => {
+                depth += i32::from(c == '(') - i32::from(c == ')');
+                found.map_or(&rest[c.len_utf8()..], |(_, behind)| behind)
+            }
+        };
+    }
+    unquoted_list(list).or_else(|_| invalid(198))
+}
+
+/// The command of the first form as the label of the results shows it.
+pub(super) fn first_form_title(command: &str) -> String {
+    let (main, options) = split_options(command);
+    let options = squeeze(options);
+    let sep = if options.is_empty() { "" } else { " , " };
+    format!("{}{sep}{options}", squeeze(main))
+}
+
 /// The expression list, each expression without a name called `<prefix>_<place in its equation>`.
 pub(super) fn read_list(
     session: &StataSession,
     list: &str,
     prefix: &str,
 ) -> Result<Vec<ExpItem>, SessionError> {
-    // Only `/` can be in an expression without parentheses.
-    if "+-*^<>&|!,"
-        .chars()
-        .any(|c| find_top_level(list, c).is_some())
-    {
+    if has_operator(list) {
         return Err(fail(198, "expression list invalid"));
     }
     let mut items = parse_exp_list(list)?;
@@ -235,9 +303,13 @@ pub(super) fn read_list(
 }
 
 /// The variables of the first form, in the order of the list: `b_x`, `se_x`, `b_1x` for the `x`
-/// of a second equation, and `_sim_#` for what has no name. The number says how often the name
+/// of a second equation, and `<prefix>_#` for what has no name. The number says how often the name
 /// is found in the terms before it, also as a part of a longer one.
-fn first_form_stats(session: &StataSession, list: &str) -> Result<Vec<Stat>, SessionError> {
+pub(super) fn first_form_stats(
+    session: &StataSession,
+    list: &str,
+    prefix: &str,
+) -> Result<Vec<Stat>, SessionError> {
     let (mut stats, mut unnamed): (Vec<Stat>, usize) = (Vec::new(), 0);
     for item in parse_exp_list(list)? {
         let (named, grouped) = match &item {
@@ -259,9 +331,9 @@ fn first_form_stats(session: &StataSession, list: &str) -> Result<Vec<Stat>, Ses
             let var = if named {
                 stat.var.clone()
             } else if kind.is_empty() {
-                format!("_sim_{unnamed}")
+                format!("{prefix}_{unnamed}")
             } else if !is_valid_stata_name_syntax(term) {
-                format!("_sim_{}", stats.len() + 1)
+                format!("{prefix}_{}", stats.len() + 1)
             } else {
                 let bare = |term| if term == "_cons" { "cons" } else { term };
                 let term = bare(term.as_str());
@@ -378,13 +450,17 @@ pub(crate) fn scalars_as_set(store: &ReturnStore) -> (Vec<&str>, bool) {
 
 /// What `statsby` and `rolling` keep after a run of the command: `items`, or without a list `_b`,
 /// else all `r()` scalars unless Stata would take the coefficients of an older model (`old_model`).
-/// An expression that has no value even here stops them.
+/// `first_form` is the list of `statsby "command" list`. An expression that has no value even here
+/// stops them.
 pub(super) fn group_stats(
     session: &StataSession,
     items: &[ExpItem],
     old_model: bool,
+    first_form: Option<&str>,
 ) -> Result<Vec<Stat>, SessionError> {
-    let stats = if items.is_empty() {
+    let stats = if let Some(list) = first_form {
+        first_form_stats(session, list, "_stat")?
+    } else if items.is_empty() {
         let items = all_results(session)?;
         if old_model && matches!(items[..], [ExpItem::Expr { .. }, ..]) {
             let text = "expression list required: a model from before this command is in memory";
@@ -533,12 +609,7 @@ pub fn exec_simulate(
     }
     let name = canonical_bootstrap_cmdname(&word);
     let (title, shown) = match args {
-        _ if old => {
-            let (main, options) = split_options(command);
-            let options = squeeze(options);
-            let sep = if options.is_empty() { "" } else { " , " };
-            (format!("{}{sep}{options}", squeeze(main)), String::new())
-        }
+        _ if old => (first_form_title(command), String::new()),
         Some(args) => (name.clone(), shown_command(&name, args)),
         None => (name.clone(), command.to_string()),
     };
@@ -567,7 +638,7 @@ pub fn exec_simulate(
     }
     let mut stats = list_stats(session, &items, "_sim")?;
     if old {
-        stats = first_form_stats(session, &list)?;
+        stats = first_form_stats(session, &list, "_sim")?;
     }
     let first: Result<Vec<StataNum>, SessionError> = values(session, &stats).into_iter().collect();
     let mut rows = vec![first?];
@@ -578,7 +649,7 @@ pub fn exec_simulate(
     let mut marks = String::from(".");
     let first_run = first_run.filter(|_| !options.noisily);
     let again = |session: &mut StataSession, _| match call(session) {
-        Err(error) if error.is_interrupted() => Err(error),
+        Err(error) if error.ends_repetitions() => Err(error),
         Err(_) => {
             session.r_returns_mut().clear();
             Ok((false, vec![NONE; stats.len()]))

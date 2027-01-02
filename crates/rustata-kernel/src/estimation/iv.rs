@@ -13,8 +13,12 @@
 //! `psd0`/`psda`, factor variables, `[fw|aw|pw]` weights (`[iw]` -> `_rc = 199`), `absorb(..., savefe)`
 //! / `absorb(fe1=...)`, `resid[(var)]`, and postestimation `predict`.
 //!
-//! Not supported (`_rc = 199`): `gmm2s`, `liml`, `cue`, `fuller`, `kclass`, `conley`.
+//! `gmm2s` runs a second step after the 2SLS fit, and so do `liml`, `fuller(#)` and `kclass(#)`
+//! (`iv/kclass.rs`).
+//!
+//! Not supported (`_rc = 199`): `cue`, `conley`.
 
+mod kclass;
 mod moment_sums;
 
 use std::borrow::Cow;
@@ -46,6 +50,7 @@ use crate::estimation::fixreg_bridge::{
     is_identity_rows, make_ctx, map_fixreg_error, to_fixreg_weight_kind, with_interrupt_rollback,
 };
 use crate::estimation::gram::{canonical_correlation_cross_matrix, project_columns_via_tsqr};
+use crate::estimation::iv::kclass::{KClass, KClassVce, Lags};
 use crate::estimation::iv::moment_sums::{
     Cells, ClusterSets, ONES, Table, add_products, column_products, copied, fitted, fitted_columns,
     inverse_deviations, mirror_upper, products, robust_moments, weighted,
@@ -126,6 +131,7 @@ fn exec_iv_inner(
     let mut opt_ffirst = false;
     let mut opt_sfirst = false;
     let mut opt_gmm2s = false;
+    let mut kclass_options = kclass::KClassOptions::default();
     let mut opt_nofooter = false;
     let mut opt_noheader = false;
     let mut save_first = false;
@@ -139,10 +145,7 @@ fn exec_iv_inner(
     for opt in opts {
         let lower = opt.name.to_ascii_lowercase();
         // IV estimators and VCEs without support -> explicit `_rc = 199`.
-        if matches!(
-            lower.as_str(),
-            "liml" | "cue" | "fuller" | "kclass" | "conley"
-        ) {
+        if matches!(lower.as_str(), "cue" | "conley") {
             return Err(SessionError::not_implemented(format!(
                 "option `{}` on {cmd_name} is not supported",
                 opt.name
@@ -162,6 +165,8 @@ fn exec_iv_inner(
                 ));
             }
             opt_gmm2s = true;
+        } else if kclass_options.take(&opt)? {
+            // Kept there.
         } else if opt.raw_name == "sfirst" {
             if opt.arg.is_some() {
                 return Err(SessionError::syntax("option sfirst() not allowed"));
@@ -540,6 +545,17 @@ fn exec_iv_inner(
     let depvar =
         crate::estimation::factor::strip_depvar_continuous_ops(session.dataset(), &depvar)?;
     let (exog_raw, endog_raw, inst_raw, has_iv_paren) = split_iv_clauses(rest_vars)?;
+    let kclass = kclass_options.estimator(opt_gmm2s)?;
+    if let Some(estimator) = &kclass
+        && (opt_dkraay.is_some()
+            || opt_bw == Some(Bandwidth::Auto)
+            || opt_bw.is_some() && !cluster_vars.is_empty())
+    {
+        return Err(SessionError::not_implemented(format!(
+            "{cmd_name} with {} and dkraay(), bw(auto) or bw() beside cluster()",
+            estimator.option()
+        )));
+    }
     if opt_gmm2s && !has_iv_paren {
         return Err(SessionError::runtime(102, "too few variables specified"));
     }
@@ -4344,13 +4360,14 @@ fn exec_iv_inner(
                     }
                 }
             }
-            if opt_gmm2s {
+            if opt_gmm2s || kclass.is_some() {
                 let mut x_gmm: Vec<(usize, Vec<f64>)> = Vec::new();
                 for (ci, v, _) in &en_tilde_owned {
                     if let Some(pos) = keep.iter().position(|&ki| ki == *ci) {
                         x_gmm.push((pos, v.clone()));
                     }
                 }
+                let n_endog = x_gmm.len();
                 for (ci, v, _, _) in &ex_tilde_owned {
                     if let Some(pos) = keep.iter().position(|&ki| ki == *ci) {
                         x_gmm.push((pos, v.clone()));
@@ -4366,6 +4383,7 @@ fn exec_iv_inner(
                 gmm_partial_data = Some(GmmPartialData {
                     y: y_tilde.clone(),
                     x_cols: x_gmm,
+                    n_endog,
                     z_cols: z_gmm,
                     z_slots_total: k_zp,
                     df_den: new_nk,
@@ -4415,6 +4433,7 @@ fn exec_iv_inner(
         // is active) and report `.` (not `0`) when the main model's moment covariance `S` is
         // already rank-deficient (`e(j)` missing under non-IID VCE).
         if !endog_list.is_empty() || !orthog_list.is_empty() {
+            let of_endog = kclass.as_ref().and_then(KClass::of_endog_test);
             let main_s_singular =
                 non_iid_vce && matches!(scalars.get("j"), Some(StataScalar::Missing(_)));
             if main_s_singular {
@@ -4467,7 +4486,7 @@ fn exec_iv_inner(
                     }
                     let sub: Vec<usize> = (0..z_c_refs.len()).collect();
                     let res = if all_present {
-                        civ_c_statistic(&ctx_p, &x_c_refs, &z_eff, &sub)
+                        civ_c_statistic(&ctx_p, &x_c_refs, &z_eff, &sub, of_endog.as_ref())
                     } else {
                         None
                     };
@@ -4488,7 +4507,7 @@ fn exec_iv_inner(
                         &mut scalars,
                         &mut macros,
                         ("cstat", "cstatp", "cstatdf", "clist"),
-                        civ_c_statistic(&ctx_p, &x_c_refs, &z_c_refs, &sub),
+                        civ_c_statistic(&ctx_p, &x_c_refs, &z_c_refs, &sub, kclass.as_ref()),
                         main_s_singular,
                         &orthog_list,
                     );
@@ -4508,7 +4527,7 @@ fn exec_iv_inner(
                         &mut scalars,
                         &mut macros,
                         ("estat", "estatp", "estatdf", "elist"),
-                        civ_c_statistic(&ctx_civ, &x_cols, &z_eff, &sub),
+                        civ_c_statistic(&ctx_civ, &x_cols, &z_eff, &sub, of_endog.as_ref()),
                         main_s_singular,
                         &endog_list,
                     );
@@ -4521,7 +4540,7 @@ fn exec_iv_inner(
                         &mut scalars,
                         &mut macros,
                         ("cstat", "cstatp", "cstatdf", "clist"),
-                        civ_c_statistic(&ctx_civ, &x_cols, &z_cols, &sub),
+                        civ_c_statistic(&ctx_civ, &x_cols, &z_cols, &sub, kclass.as_ref()),
                         main_s_singular,
                         &orthog_list,
                     );
@@ -4643,8 +4662,28 @@ fn exec_iv_inner(
     // (failing closed with `r(506)` when `e(S)` is non-PD / rank-deficient) and recompute Step-2
     // `(b, V, e(W), rss, mss, r2*, rmse, ll, j/sargan, F, rankV)` on the final (post-FE,
     // post-partial) active design.
-    let gmm_applied = if opt_gmm2s {
-        apply_ivreg2_gmm2s(
+    let second_step = opt_gmm2s || kclass.is_some();
+    if second_step {
+        if let Some(estimator) = &kclass {
+            // The instruments and the first fit must have the same columns. Only a plain duplicate is
+            // in neither.
+            let (status, n_x, n_e) = (&fr_res.status, eff_exog.len(), eff_endog.len());
+            let of_z = (status.iter().skip(n_x + n_e)).chain(status.iter().take(n_x));
+            let in_z = |slot| z_keep_slots.iter().any(|&(kept, _)| kept == slot);
+            let mut endogenous = status.iter().skip(n_x).take(n_e);
+            let absorbed = has_absorb
+                && (endogenous.any(|&s| s != 0)
+                    || of_z.enumerate().any(|(slot, &s)| in_z(slot) != (s == 0))
+                    || gmm_partial_data.is_some() && status.iter().any(|&s| s != 0));
+            if split_single_fw_row || absorbed {
+                return Err(SessionError::not_implemented(format!(
+                    "{cmd_name} with {} and absorbed variables or a single row",
+                    estimator.option()
+                )));
+            }
+        }
+        let l = extra_matrices.get("S").map_or(0, |s| s.rows);
+        let step = second_step_design(
             &mut fr_session,
             &ctx,
             &fr_res,
@@ -4654,7 +4693,6 @@ fn exec_iv_inner(
             split_single_fw_row,
             report_constant && cons_kept,
             cons_combined_idx,
-            effective_small,
             tol,
             maxiter,
             &y_solver,
@@ -4663,21 +4701,57 @@ fn exec_iv_inner(
             inst_for_solver.as_deref().unwrap_or(&eff_inst),
             &z_keep_slots,
             gmm_partial_data.as_ref(),
-            &mut b_full,
-            &mut v_full,
-            &mut scalars,
-            &mut macros,
-            &mut extra_matrices,
+            l,
         )?;
-        true
-    } else {
-        false
-    };
+        if let Some(estimator) = &kclass {
+            let lags = match (&declared, &ts_info, opt_bw) {
+                (Some(declared), Some((tvar, _, delta)), Some(Bandwidth::Fixed(bw))) => {
+                    let rows: Vec<usize> = (solver_map.solver_to_kept().iter())
+                        .map(|&kept| sample.kept_rows()[kept])
+                        .collect();
+                    let times = kernel_factors(session.dataset(), declared, tvar, &rows).0;
+                    let kernel = opt_kernel.unwrap_or(Kernel::Bartlett);
+                    let keys = rows.iter().map(|&row| declared.keys[row]).collect();
+                    Some(Lags::new(kernel, bw, &times, *delta, keys, declared.period))
+                }
+                _ => None,
+            };
+            let vce = KClassVce {
+                robust: opt_robust,
+                clusters: fr_session.clusters(),
+                row_order: fr_session.absorber().row_order(),
+                frequencies: sample.weight_kind() == Some(WeightKind::Frequency),
+                lags,
+                psd: opt_psd,
+                threads,
+            };
+            estimator.apply(
+                &step,
+                &vce,
+                effective_small,
+                &mut b_full,
+                &mut v_full,
+                &mut scalars,
+                &mut macros,
+                &mut extra_matrices,
+            )?;
+        } else {
+            apply_ivreg2_gmm2s(
+                &step,
+                effective_small,
+                &mut b_full,
+                &mut v_full,
+                &mut scalars,
+                &mut macros,
+                &mut extra_matrices,
+            )?;
+        }
+    }
 
     // Save residual variable (`_reghdfe_resid` / `resid(name)`) FIRST, then recovered FE
     // variables (`savefe` / `fe1=firm`), matching Stata `ivreghdfe 1.1.4`'s exact dataset column order.
     if resid_var.is_some() || want_any_fe {
-        if gmm_applied {
+        if second_step {
             let n_s = solver_map.n_solver();
             let mut u_raw = if let Some(ref pd) = gmm_partial_data {
                 let mut u = pd.y.clone();
@@ -4772,10 +4846,10 @@ fn exec_iv_inner(
     }
 
     let stripes = canonicalize_eb_stripes(combined_spec.stripes());
-    let result_title = if gmm_applied {
-        "2-Step GMM estimation"
-    } else {
-        "IV (2SLS) estimation"
+    let result_title = match &kclass {
+        Some(estimator) => estimator.title(),
+        None if opt_gmm2s => "2-Step GMM estimation",
+        None => "IV (2SLS) estimation",
     };
     let result = EstimationResult {
         cmd: cmd_name.to_string(),
@@ -4920,6 +4994,8 @@ fn split_iv_clauses(raw: &str) -> Result<(String, String, String, bool), Session
 struct GmmPartialData {
     y: Vec<f64>,
     x_cols: Vec<(usize, Vec<f64>)>,
+    /// The endogenous ones come first in `x_cols`.
+    n_endog: usize,
     z_cols: Vec<Vec<f64>>,
     z_slots_total: usize,
     df_den: f64,
@@ -5053,8 +5129,24 @@ fn write_iv_resid_and_fe(
     Ok(())
 }
 
+/// The model on which a second step works, over the solver rows: after the fixed effects and
+/// `partial()`, without omitted columns, and with the instruments in the order of `e(S)`.
+struct SecondStep {
+    y: Vec<f64>,
+    /// Every regressor with its place in `e(b)`, the endogenous ones first.
+    x: Vec<(usize, Vec<f64>)>,
+    n_endog: usize,
+    x_is_cons: Vec<bool>,
+    z: Vec<Vec<f64>>,
+    /// The weights, of which aweights and pweights add up to the number of rows.
+    w: Vec<f64>,
+    /// The sum of `w`.
+    sw: f64,
+    df_den: f64,
+}
+
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-fn apply_ivreg2_gmm2s(
+fn second_step_design(
     fr_session: &mut FrSession,
     ctx: &fixreg_core::api::Ctx<'_>,
     fr_res: &fixreg_core::api::EstResult,
@@ -5064,7 +5156,6 @@ fn apply_ivreg2_gmm2s(
     split_single_fw_row: bool,
     has_cons: bool,
     cons_combined_idx: Option<usize>,
-    effective_small: bool,
     tol: f64,
     maxiter: usize,
     y_solver: &[f64],
@@ -5073,30 +5164,8 @@ fn apply_ivreg2_gmm2s(
     eff_inst: &[Vec<f64>],
     z_keep_slots: &[(usize, String)],
     partial_data: Option<&GmmPartialData>,
-    b_full: &mut [f64],
-    v_full: &mut [f64],
-    scalars: &mut BTreeMap<String, StataScalar>,
-    macros: &mut BTreeMap<String, String>,
-    extra_matrices: &mut BTreeMap<String, StataMatrix>,
-) -> Result<(), SessionError> {
-    let s_mat = extra_matrices
-        .get("S")
-        .ok_or_else(|| SessionError::runtime(506, "matrix not positive definite"))?
-        .clone();
-    let l = s_mat.rows;
-    if l == 0 || s_mat.cols != l {
-        return Err(SessionError::runtime(506, "matrix not positive definite"));
-    }
-    let mut s_vals = vec![0.0f64; l * l];
-    for (dst, cell) in s_vals.iter_mut().zip(&s_mat.values) {
-        match *cell {
-            MatrixCell::Finite(v) => *dst = v,
-            _ => return Err(SessionError::runtime(506, "matrix not positive definite")),
-        }
-    }
-    let w_vals = cholesky_inv_scaled_strict(&s_vals, l)
-        .ok_or_else(|| SessionError::runtime(506, "matrix not positive definite"))?;
-
+    l: usize,
+) -> Result<SecondStep, SessionError> {
     let n_s = solver_map.n_solver();
     let w_solver: Option<Vec<f64>> = sample.weights().map(|ws| {
         solver_map
@@ -5118,16 +5187,11 @@ fn apply_ivreg2_gmm2s(
         return Err(SessionError::runtime(506, "matrix not positive definite"));
     }
 
-    let get_scalar = |sc: &BTreeMap<String, StataScalar>, key: &str| match sc.get(key) {
-        Some(StataScalar::Float(v)) => Some(*v),
-        _ => None,
-    };
-
     // Assemble active post-FE / post-partial `(y_act, x_act, z_act)` matching `e(S)` column order.
     let nx_eff = eff_exog.len();
     let ne_eff = eff_endog.len();
     let ni_eff = eff_inst.len();
-    let (y_act, x_act, x_is_cons, z_act, df_den) = if let Some(pd) = partial_data {
+    let (y, x, n_endog, x_is_cons, z, df_den) = if let Some(pd) = partial_data {
         if pd.z_slots_total != l || pd.z_cols.len() != l {
             return Err(SessionError::runtime(506, "matrix not positive definite"));
         }
@@ -5135,6 +5199,7 @@ fn apply_ivreg2_gmm2s(
         (
             pd.y.clone(),
             pd.x_cols.clone(),
+            pd.n_endog,
             is_c,
             pd.z_cols.clone(),
             pd.df_den,
@@ -5206,6 +5271,7 @@ fn apply_ivreg2_gmm2s(
                 is_c.push(false);
             }
         }
+        let n_endog = x_list.len();
         for (j, &(ci, _)) in eff_exog.iter().enumerate() {
             if fr_res.status.get(j).copied().unwrap_or(0) == 0 {
                 x_list.push((ci, ex_w[j].clone()));
@@ -5229,13 +5295,225 @@ fn apply_ivreg2_gmm2s(
         }
         let sdof = fr_res.scalar("sdofminus").unwrap_or(0.0);
         let den = sw - (x_list.len() as f64) - sdof;
-        (y_w, x_list, is_c, z_list, den)
+        (y_w, x_list, n_endog, is_c, z_list, den)
     };
 
-    let k_act = x_act.len();
-    if k_act == 0 {
+    if x.is_empty() {
         return Err(SessionError::runtime(506, "matrix not positive definite"));
     }
+    Ok(SecondStep {
+        y,
+        x,
+        n_endog,
+        x_is_cons,
+        z,
+        w: dw,
+        sw,
+        df_den,
+    })
+}
+
+/// What a second step estimates, for the columns of [`SecondStep`].
+struct SecondStepFit {
+    b: Vec<f64>,
+    v: Vec<f64>,
+    rank_v: usize,
+    /// The factor of `small` on the variance.
+    small_factor: f64,
+    /// Hansen's J or Sargan's statistic, if `S` has an inverse.
+    j: Option<f64>,
+}
+
+fn float_scalar(scalars: &BTreeMap<String, StataScalar>, name: &str) -> Option<f64> {
+    match scalars.get(name) {
+        Some(StataScalar::Float(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+fn set_sc(scalars: &mut BTreeMap<String, StataScalar>, name: &str, value: f64) {
+    let value = match value.is_finite() {
+        true => StataScalar::from_f64(value),
+        false => StataScalar::Missing(StataMissing::Dot),
+    };
+    scalars.insert(name.into(), value);
+}
+
+impl SecondStep {
+    fn small_factor(
+        &self,
+        scalars: &BTreeMap<String, StataScalar>,
+        effective_small: bool,
+    ) -> Result<f64, SessionError> {
+        let (sw, df_den) = (self.sw, self.df_den);
+        match float_scalar(scalars, "N_clust") {
+            _ if df_den <= 1e-9 && effective_small => {
+                Err(SessionError::runtime(504, "matrix has missing values"))
+            }
+            _ if df_den <= 1e-9 => Ok(0.0),
+            None => Ok(sw / df_den),
+            Some(g) if g > 1.0 && sw > 1.0 => Ok((g / (g - 1.0)) * ((sw - 1.0) / df_den)),
+            Some(_) => Ok(0.0),
+        }
+    }
+
+    /// Store `fit` with the statistics that follow from it and its residuals `u2`.
+    #[allow(clippy::too_many_arguments)]
+    fn store(
+        &self,
+        fit: &SecondStepFit,
+        u2: &[f64],
+        effective_small: bool,
+        invert: fn(&[f64], usize) -> (Vec<f64>, usize),
+        b_full: &mut [f64],
+        v_full: &mut [f64],
+        scalars: &mut BTreeMap<String, StataScalar>,
+    ) {
+        let (x, x_is_cons, dw) = (&self.x, &self.x_is_cons, &self.w);
+        let (sw, df_den, k_act) = (self.sw, self.df_den, x.len());
+        // Embed active `(fit.b, fit.v)` back into `(b_full, v_full)`.
+        let n_b = b_full.len();
+        b_full.fill(0.0);
+        v_full.fill(0.0);
+        for (ai, &(ci, _)) in x.iter().enumerate() {
+            b_full[ci] = fit.b[ai];
+            for (aj, &(cj, _)) in x.iter().enumerate() {
+                v_full[ci * n_b + cj] = fit.v[ai * k_act + aj];
+            }
+        }
+
+        let rss: f64 = u2.iter().zip(dw).map(|(&u, &w)| w * u * u).sum();
+        let yy = float_scalar(scalars, "yy").unwrap_or(f64::NAN);
+        let yyc = float_scalar(scalars, "yyc").unwrap_or(f64::NAN);
+        let cons_flag = float_scalar(scalars, "cons").unwrap_or(0.0);
+        let use_centered = cons_flag >= 0.5;
+        let tss_main = if use_centered { yyc } else { yy };
+        let r2u = if yy > 0.0 { 1.0 - rss / yy } else { f64::NAN };
+        let r2c = if yyc > 0.0 { 1.0 - rss / yyc } else { f64::NAN };
+        let r2 = if use_centered { r2c } else { r2u };
+        let mss = tss_main - rss;
+        let df_num = sw - cons_flag;
+        let r2_a = if df_den > 1e-9 && r2.is_finite() {
+            1.0 - (1.0 - r2) * (df_num / df_den)
+        } else {
+            f64::NAN
+        };
+        let rmse = match effective_small {
+            true if df_den <= 1e-9 => f64::NAN,
+            true => (rss / df_den).sqrt(),
+            false => (rss / sw).sqrt(),
+        };
+        let ll = if rss > 0.0 && sw > 0.0 {
+            -0.5 * sw * ((2.0 * std::f64::consts::PI * rss / sw).ln() + 1.0)
+        } else {
+            f64::NAN
+        };
+
+        set_sc(scalars, "rss", rss);
+        set_sc(scalars, "mss", mss);
+        set_sc(scalars, "rmse", rmse);
+        set_sc(scalars, "r2", r2);
+        set_sc(scalars, "r2_a", r2_a);
+        if scalars.contains_key("r2u") {
+            set_sc(scalars, "r2u", r2u);
+        }
+        if scalars.contains_key("r2c") {
+            set_sc(scalars, "r2c", r2c);
+        }
+        if ll.is_finite() {
+            set_sc(scalars, "ll", ll);
+        }
+
+        let jdf = float_scalar(scalars, "jdf").unwrap_or(0.0);
+        let j_val = fit.j.unwrap_or(f64::NAN);
+        set_sc(scalars, "j", j_val);
+        let jp = (ChiSquared::new(jdf).ok())
+            .filter(|_| jdf > 0.0 && j_val.is_finite())
+            .map(|d| d.sf(j_val.max(0.0)));
+        if let Some(p) = jp {
+            set_sc(scalars, "jp", p);
+        } else {
+            scalars.remove("jp");
+        }
+        if scalars.contains_key("sargan") {
+            set_sc(scalars, "sargan", j_val);
+            if let Some(p) = jp {
+                set_sc(scalars, "sarganp", p);
+            } else {
+                scalars.remove("sarganp");
+            }
+        }
+
+        // Recompute model F / Fp and rankV.
+        set_sc(scalars, "rankV", fit.rank_v as f64);
+        let slope_idx: Vec<usize> = (0..k_act).filter(|&a| !x_is_cons[a]).collect();
+        if !slope_idx.is_empty() {
+            let ks = slope_idx.len();
+            let df1 = ks as f64;
+            let fdf2 = float_scalar(scalars, "Fdf2").unwrap_or(df_den.max(0.0));
+            let mut v_sub = vec![0.0f64; ks * ks];
+            for (ri, &a) in slope_idx.iter().enumerate() {
+                for (ci, &b) in slope_idx.iter().enumerate() {
+                    v_sub[ri * ks + ci] = fit.v[a * k_act + b];
+                }
+            }
+            let (v_sub_inv, r_sub) = invert(&v_sub, ks);
+            let mut wald = 0.0f64;
+            for (ri, &a) in slope_idx.iter().enumerate() {
+                for (ci, &b) in slope_idx.iter().enumerate() {
+                    wald += fit.b[a] * v_sub_inv[ri * ks + ci] * fit.b[b];
+                }
+            }
+            let f_val = match effective_small {
+                _ if r_sub == 0 || df_den <= 1e-9 => f64::NAN,
+                true => wald / df1,
+                // One cluster has the factor 0, and Stata shows 0.
+                false if fit.small_factor == 0.0 => 0.0,
+                false => wald / df1 / fit.small_factor,
+            };
+            set_sc(scalars, "F", f_val);
+            set_sc(scalars, "Fp", civ_ftail(df1, fdf2, f_val));
+        }
+    }
+}
+
+/// Two-step efficient GMM: with the inverse of the `e(S)` of the 2SLS fit, or r(506) without one.
+fn apply_ivreg2_gmm2s(
+    step: &SecondStep,
+    effective_small: bool,
+    b_full: &mut [f64],
+    v_full: &mut [f64],
+    scalars: &mut BTreeMap<String, StataScalar>,
+    macros: &mut BTreeMap<String, String>,
+    extra_matrices: &mut BTreeMap<String, StataMatrix>,
+) -> Result<(), SessionError> {
+    let s_mat = extra_matrices
+        .get("S")
+        .ok_or_else(|| SessionError::runtime(506, "matrix not positive definite"))?
+        .clone();
+    let l = s_mat.rows;
+    if l == 0 || s_mat.cols != l {
+        return Err(SessionError::runtime(506, "matrix not positive definite"));
+    }
+    let mut s_vals = vec![0.0f64; l * l];
+    for (dst, cell) in s_vals.iter_mut().zip(&s_mat.values) {
+        match *cell {
+            MatrixCell::Finite(v) => *dst = v,
+            _ => return Err(SessionError::runtime(506, "matrix not positive definite")),
+        }
+    }
+    let w_vals = cholesky_inv_scaled_strict(&s_vals, l)
+        .ok_or_else(|| SessionError::runtime(506, "matrix not positive definite"))?;
+
+    let SecondStep {
+        x: x_act,
+        z: z_act,
+        w: dw,
+        sw,
+        ..
+    } = step;
+    let (sw, n_s) = (*sw, dw.len());
+    let k_act = x_act.len();
 
     // Q_xz = (X' W_obs Z) / N  (k_act x l),  Q_zy = (Z' W_obs y) / N  (l).
     let mut q_xz = vec![0.0f64; k_act * l];
@@ -5255,7 +5533,7 @@ fn apply_ivreg2_gmm2s(
         let zb = &z_act[b];
         let mut s = 0.0f64;
         for i in 0..n_s {
-            s += dw[i] * zb[i] * y_act[i];
+            s += dw[i] * zb[i] * step.y[i];
         }
         q_zy[b] = s / sw;
     }
@@ -5304,35 +5582,9 @@ fn apply_ivreg2_gmm2s(
         b_act[i] = s;
     }
 
-    let g_clust = get_scalar(scalars, "N_clust");
-    let small_mult = if df_den > 1e-9 {
-        if let Some(g_cl) = g_clust {
-            if g_cl > 1.0 && sw > 1.0 {
-                (g_cl / (g_cl - 1.0)) * ((sw - 1.0) / df_den)
-            } else {
-                0.0
-            }
-        } else {
-            sw / df_den
-        }
-    } else if effective_small {
-        return Err(SessionError::runtime(504, "matrix has missing values"));
-    } else {
-        0.0
-    };
+    let small_mult = step.small_factor(scalars, effective_small)?;
     let v_mult = if effective_small { small_mult } else { 1.0 };
     let v_act: Vec<f64> = a_inv.iter().map(|&v| v * v_mult / sw).collect();
-
-    // Embed active `(b_act, v_act)` back into `(b_full, v_full)`.
-    let n_b = b_full.len();
-    b_full.fill(0.0);
-    v_full.fill(0.0);
-    for (ai, &(ci, _)) in x_act.iter().enumerate() {
-        b_full[ci] = b_act[ai];
-        for (aj, &(cj, _)) in x_act.iter().enumerate() {
-            v_full[ci * n_b + cj] = v_act[ai * k_act + aj];
-        }
-    }
 
     // Update `e(W)` to `S^{-1}` with exact matching stripes.
     extra_matrices.insert(
@@ -5346,69 +5598,10 @@ fn apply_ivreg2_gmm2s(
         ),
     );
 
-    // Step-2 residuals, RSS, MSS, R², RMSE, log-likelihood, Hansen J / Sargan, and model F.
-    let mut u2 = y_act;
-    for (a, (_, col)) in x_act.iter().enumerate() {
-        let ba = b_act[a];
-        for i in 0..n_s {
-            u2[i] -= ba * col[i];
-        }
-    }
-    let rss: f64 = u2.iter().zip(&dw).map(|(&u, &w)| w * u * u).sum();
-    let yy = get_scalar(scalars, "yy").unwrap_or(f64::NAN);
-    let yyc = get_scalar(scalars, "yyc").unwrap_or(f64::NAN);
-    let cons_flag = get_scalar(scalars, "cons").unwrap_or(0.0);
-    let use_centered = cons_flag >= 0.5;
-    let tss_main = if use_centered { yyc } else { yy };
-    let r2u = if yy > 0.0 { 1.0 - rss / yy } else { f64::NAN };
-    let r2c = if yyc > 0.0 { 1.0 - rss / yyc } else { f64::NAN };
-    let r2 = if use_centered { r2c } else { r2u };
-    let mss = tss_main - rss;
-    let df_num = sw - cons_flag;
-    let r2_a = if df_den > 1e-9 && r2.is_finite() {
-        1.0 - (1.0 - r2) * (df_num / df_den)
-    } else {
-        f64::NAN
-    };
-    let rmse = if effective_small {
-        if df_den > 1e-9 {
-            (rss / df_den).sqrt()
-        } else {
-            f64::NAN
-        }
-    } else {
-        (rss / sw).sqrt()
-    };
-    let ll = if rss > 0.0 && sw > 0.0 {
-        -0.5 * sw * ((2.0 * std::f64::consts::PI * rss / sw).ln() + 1.0)
-    } else {
-        f64::NAN
-    };
-
-    let set_sc = |sc: &mut BTreeMap<String, StataScalar>, k: &str, v: f64| {
-        if v.is_finite() {
-            sc.insert(k.to_string(), StataScalar::from_f64(v));
-        } else {
-            sc.insert(k.to_string(), StataScalar::Missing(StataMissing::Dot));
-        }
-    };
-    set_sc(scalars, "rss", rss);
-    set_sc(scalars, "mss", mss);
-    set_sc(scalars, "rmse", rmse);
-    set_sc(scalars, "r2", r2);
-    set_sc(scalars, "r2_a", r2_a);
-    if scalars.contains_key("r2u") {
-        set_sc(scalars, "r2u", r2u);
-    }
-    if scalars.contains_key("r2c") {
-        set_sc(scalars, "r2c", r2c);
-    }
-    if ll.is_finite() {
-        set_sc(scalars, "ll", ll);
-    }
-
-    // Hansen J (and Sargan under unadjusted / AC non-robust VCE).
-    let jdf = get_scalar(scalars, "jdf").unwrap_or(0.0);
+    let x_cols: Vec<&[f64]> = x_act.iter().map(|(_, col)| col.as_slice()).collect();
+    let u2 = kclass::residuals(&step.y, &x_cols, &b_act);
+    // Hansen's J.
+    let jdf = float_scalar(scalars, "jdf").unwrap_or(0.0);
     let mut g2 = vec![0.0f64; l];
     for b in 0..l {
         let zb = &z_act[b];
@@ -5429,66 +5622,22 @@ fn apply_ivreg2_gmm2s(
         }
         (sw * q).max(0.0)
     };
-    set_sc(scalars, "j", j_val);
-    let jp = if jdf > 0.0 {
-        ChiSquared::new(jdf)
-            .ok()
-            .map(|d| (1.0 - d.cdf(j_val)).clamp(0.0, 1.0))
-    } else {
-        None
+    let fit = SecondStepFit {
+        b: b_act,
+        v: v_act,
+        rank_v: rank_a,
+        small_factor: small_mult,
+        j: Some(j_val),
     };
-    if let Some(p) = jp {
-        set_sc(scalars, "jp", p);
-    } else {
-        scalars.remove("jp");
-    }
-    if scalars.contains_key("sargan") {
-        set_sc(scalars, "sargan", j_val);
-        if let Some(p) = jp {
-            set_sc(scalars, "sarganp", p);
-        } else {
-            scalars.remove("sarganp");
-        }
-    }
-
-    // Recompute model F / Fp and rankV.
-    set_sc(scalars, "rankV", rank_a as f64);
-    let slope_idx: Vec<usize> = (0..k_act).filter(|&a| !x_is_cons[a]).collect();
-    if !slope_idx.is_empty() {
-        let ks = slope_idx.len();
-        let df1 = ks as f64;
-        let fdf2 = get_scalar(scalars, "Fdf2").unwrap_or(df_den.max(0.0));
-        let mut v_sub = vec![0.0f64; ks * ks];
-        for (ri, &a) in slope_idx.iter().enumerate() {
-            for (ci, &b) in slope_idx.iter().enumerate() {
-                v_sub[ri * ks + ci] = v_act[a * k_act + b];
-            }
-        }
-        let (v_sub_inv, r_sub) = stata_invsym_scaled(&v_sub, ks);
-        if r_sub == 0 || df_den <= 1e-9 {
-            scalars.insert("F".to_string(), StataScalar::Missing(StataMissing::Dot));
-            scalars.insert("Fp".to_string(), StataScalar::Missing(StataMissing::Dot));
-        } else {
-            let mut wald = 0.0f64;
-            for (ri, &a) in slope_idx.iter().enumerate() {
-                for (ci, &b) in slope_idx.iter().enumerate() {
-                    wald += b_act[a] * v_sub_inv[ri * ks + ci] * b_act[b];
-                }
-            }
-            let mut f_val = wald / df1;
-            if !effective_small && small_mult > 0.0 {
-                f_val /= small_mult;
-            }
-            if f_val.is_finite() {
-                set_sc(scalars, "F", f_val);
-                set_sc(scalars, "Fp", civ_ftail(df1, fdf2, f_val));
-            } else {
-                scalars.insert("F".to_string(), StataScalar::Missing(StataMissing::Dot));
-                scalars.insert("Fp".to_string(), StataScalar::Missing(StataMissing::Dot));
-            }
-        }
-    }
-
+    step.store(
+        &fit,
+        &u2,
+        effective_small,
+        stata_invsym_scaled,
+        b_full,
+        v_full,
+        scalars,
+    );
     macros.insert("model".to_string(), "gmm2s".to_string());
     macros.insert("title".to_string(), "2-Step GMM estimation".to_string());
     Ok(())
@@ -11583,7 +11732,6 @@ fn ivreg2_unimplemented_option(lower: &str) -> Option<&'static str> {
         "savesfprefix",
         "redundant",
         "center",
-        "coviv",
         "noid",
         "nocollin",
         "eform",
@@ -11791,6 +11939,7 @@ fn civ_c_statistic(
     x: &[&[f64]],
     z_full: &[&[f64]],
     sub: &[usize],
+    estimator: Option<&KClass>,
 ) -> Option<(f64, usize)> {
     let l = z_full.len();
     if sub.len() < x.len() || sub.len() >= l {
@@ -11828,8 +11977,13 @@ fn civ_c_statistic(
     let x_nr: Vec<&[f64]> = x_n.iter().map(Vec::as_slice).collect();
     let z_nr: Vec<&[f64]> = z_n.iter().map(Vec::as_slice).collect();
 
-    let zz_inv = civ_inv_scaled(&civ_gram(&z_nr, &z_nr, ctx_n.w), l)?;
-    let e = civ_gmm_resid(&ctx_n, &x_nr, &z_nr, &zz_inv)?;
+    let e = match estimator {
+        Some(estimator) => estimator.residuals(&ctx_n, &x_nr, &z_nr)?,
+        None => {
+            let zz_inv = civ_inv_scaled(&civ_gram(&z_nr, &z_nr, ctx_n.w), l)?;
+            civ_gmm_resid(&ctx_n, &x_nr, &z_nr, &zz_inv)?
+        }
+    };
     let s = civ_s(&ctx_n, &z_nr, &e);
     // Check positive definiteness on the diagonal-normalized correlation matrix of `S` so tiny
     // or huge regressor/instrument scales never trigger spurious singularity.
@@ -11852,7 +12006,11 @@ fn civ_c_statistic(
     if !(min_eig.is_finite() && min_eig > 1e-11) {
         return None;
     }
-    let j_full = civ_j(&ctx_n, &x_nr, &z_nr, &s)?;
+    let j_full = match (estimator, ctx_n.vce) {
+        // Sargan's statistic is at the estimate itself.
+        (Some(_), CivVce::Iid) => civ_quad(&civ_inv_scaled(&s, l)?, &civ_xty(&z_nr, &e, ctx_n.w)),
+        _ => civ_j(&ctx_n, &x_nr, &z_nr, &s)?,
+    };
     let z_sub: Vec<&[f64]> = sub.iter().map(|&i| z_nr[i]).collect();
     let s_ref = &s;
     let s_sub: Vec<f64> = sub
@@ -12389,6 +12547,7 @@ fn run_shadowing_user_program(
     session.push_ado_context(ado_file);
     let caller_version = session.version().to_string();
     let caller_user_version = session.user_version().to_string();
+    let caller_rng = session.rng_setting();
     let trimmed_args = args_text.trim();
     if !trimmed_args.is_empty() {
         session.set_local_macro("0", trimmed_args);
@@ -12419,11 +12578,12 @@ fn run_shadowing_user_program(
     crate::runtime::ado_spine::exit_program(session);
     session.set_version(caller_version);
     session.set_user_version(caller_user_version);
+    session.select_rng(caller_rng);
     if let Some(saved) = sortpreserve {
         session.restore_at_program_end();
         crate::runtime::end_sortpreserve(session, saved);
     }
-    session.pop_program_class(run_result.is_ok());
+    session.pop_program_class();
     session.pop_local_frame();
     run_result.map(|_| ())
 }

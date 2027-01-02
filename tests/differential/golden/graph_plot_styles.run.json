@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "case_id": "graph_plot_styles",
+  "reference_engine": "stata-se",
+  "run": {
+    "checkpoints": [
+      {
+        "observed_rc": 0,
+        "scalars": {
+          "scalar(c0)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F 000000"
+          },
+          "scalar(c1)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F D41159 000000"
+          },
+          "scalar(c10)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c11)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c12)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c13)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c14)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c15)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F 000000"
+          },
+          "scalar(c16)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c17)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F 000000"
+          },
+          "scalar(c18)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c19)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c2)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F 000000"
+          },
+          "scalar(c20)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F 000000"
+          },
+          "scalar(c21)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F 000000"
+          },
+          "scalar(c22)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c23)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c24)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c25)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 000000"
+          },
+          "scalar(c26)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c27)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c28)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c29)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c3)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 00BF7F 000000"
+          },
+          "scalar(c30)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c31)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c32)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c33)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c34)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c35)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c36)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c37)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c38)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c39)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c4)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF FFD400 000000"
+          },
+          "scalar(c40)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c41)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c42)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c43)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c44)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c45)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 FF0000 000000"
+          },
+          "scalar(c46)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c47)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 D41159 000000"
+          },
+          "scalar(c48)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF FFD400 000000"
+          },
+          "scalar(c49)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 000000"
+          },
+          "scalar(c5)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 00BF7F D41159 000000"
+          },
+          "scalar(c50)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF FF0000 FFD400 000000"
+          },
+          "scalar(c51)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 D41159 000000"
+          },
+          "scalar(c52)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF FFD400 000000"
+          },
+          "scalar(c53)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 000000"
+          },
+          "scalar(c54)": {
+            "kind": "string",
+            "value": "0 FFFFFF 000000 FFD400"
+          },
+          "scalar(c55)": {
+            "kind": "string",
+            "value": "198"
+          },
+          "scalar(c56)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c57)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c58)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c59)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 000000"
+          },
+          "scalar(c6)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF 00BF7F 000000"
+          },
+          "scalar(c60)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c61)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 000000"
+          },
+          "scalar(c62)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c63)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c64)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c65)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 000000"
+          },
+          "scalar(c66)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 FFD400 000000"
+          },
+          "scalar(c67)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF FF0000 000000"
+          },
+          "scalar(c68)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 D41159 000000"
+          },
+          "scalar(c69)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 1A85FF FFD400 000000"
+          },
+          "scalar(c7)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 D41159 000000"
+          },
+          "scalar(c70)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 1A85FF 000000"
+          },
+          "scalar(c71)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c72)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c73)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FFD400 000000"
+          },
+          "scalar(c74)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FFD400 000000"
+          },
+          "scalar(c75)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 489DFF FF0000 000000"
+          },
+          "scalar(c76)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c77)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FF0000 000000"
+          },
+          "scalar(c78)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c79)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FF0000 33CC99 00BF7F 000000"
+          },
+          "scalar(c8)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 0FEFAF 000000"
+          },
+          "scalar(c80)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 FF3333 FF0000 000000"
+          },
+          "scalar(c81)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 000000"
+          },
+          "scalar(c82)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FF0000 000000"
+          },
+          "scalar(c83)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FF0000 000000"
+          },
+          "scalar(c84)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FF0000 000000"
+          },
+          "scalar(c85)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 489DFF 1A85FF 000000"
+          },
+          "scalar(c86)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 000000"
+          },
+          "scalar(c87)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF3333 FF0000 D41159 000000"
+          },
+          "scalar(c88)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 D41159 000000"
+          },
+          "scalar(c89)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FF0000 D41159 000000"
+          },
+          "scalar(c9)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 0F5156 000000"
+          },
+          "scalar(c90)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFDD33 FFD400 D41159 000000"
+          },
+          "scalar(c91)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 963344 7C0015 D41159 00BF7F 000000"
+          },
+          "scalar(c92)": {
+            "kind": "string",
+            "value": "0 FFFFFF F0F0F0 FFD400 D41159 00BF7F 000000"
+          }
+        },
+        "matrices": {},
+        "sample": null,
+        "dataset": null,
+        "stdout": "Number of observations (_N) was 0, now 6.\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c0, regexs(1)) == 0 {\n  4.         scalar c0 = c0 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c1, regexs(1)) == 0 {\n  4.         scalar c1 = c1 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c2, regexs(1)) == 0 {\n  4.         scalar c2 = c2 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c3, regexs(1)) == 0 {\n  4.         scalar c3 = c3 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c4, regexs(1)) == 0 {\n  4.         scalar c4 = c4 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c5, regexs(1)) == 0 {\n  4.         scalar c5 = c5 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c6, regexs(1)) == 0 {\n  4.         scalar c6 = c6 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c7, regexs(1)) == 0 {\n  4.         scalar c7 = c7 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c8, regexs(1)) == 0 {\n  4.         scalar c8 = c8 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c9, regexs(1)) == 0 {\n  4.         scalar c9 = c9 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c10, regexs(1)) == 0 {\n  4.         scalar c10 = c10 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c11, regexs(1)) == 0 {\n  4.         scalar c11 = c11 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c12, regexs(1)) == 0 {\n  4.         scalar c12 = c12 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c13, regexs(1)) == 0 {\n  4.         scalar c13 = c13 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c14, regexs(1)) == 0 {\n  4.         scalar c14 = c14 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c15, regexs(1)) == 0 {\n  4.         scalar c15 = c15 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c16, regexs(1)) == 0 {\n  4.         scalar c16 = c16 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c17, regexs(1)) == 0 {\n  4.         scalar c17 = c17 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c18, regexs(1)) == 0 {\n  4.         scalar c18 = c18 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c19, regexs(1)) == 0 {\n  4.         scalar c19 = c19 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c20, regexs(1)) == 0 {\n  4.         scalar c20 = c20 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c21, regexs(1)) == 0 {\n  4.         scalar c21 = c21 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c22, regexs(1)) == 0 {\n  4.         scalar c22 = c22 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c23, regexs(1)) == 0 {\n  4.         scalar c23 = c23 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c24, regexs(1)) == 0 {\n  4.         scalar c24 = c24 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c25, regexs(1)) == 0 {\n  4.         scalar c25 = c25 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c26, regexs(1)) == 0 {\n  4.         scalar c26 = c26 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c27, regexs(1)) == 0 {\n  4.         scalar c27 = c27 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c28, regexs(1)) == 0 {\n  4.         scalar c28 = c28 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c29, regexs(1)) == 0 {\n  4.         scalar c29 = c29 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c30, regexs(1)) == 0 {\n  4.         scalar c30 = c30 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c31, regexs(1)) == 0 {\n  4.         scalar c31 = c31 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c32, regexs(1)) == 0 {\n  4.         scalar c32 = c32 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c33, regexs(1)) == 0 {\n  4.         scalar c33 = c33 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c34, regexs(1)) == 0 {\n  4.         scalar c34 = c34 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c35, regexs(1)) == 0 {\n  4.         scalar c35 = c35 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c36, regexs(1)) == 0 {\n  4.         scalar c36 = c36 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c37, regexs(1)) == 0 {\n  4.         scalar c37 = c37 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c38, regexs(1)) == 0 {\n  4.         scalar c38 = c38 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c39, regexs(1)) == 0 {\n  4.         scalar c39 = c39 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c40, regexs(1)) == 0 {\n  4.         scalar c40 = c40 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c41, regexs(1)) == 0 {\n  4.         scalar c41 = c41 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c42, regexs(1)) == 0 {\n  4.         scalar c42 = c42 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c43, regexs(1)) == 0 {\n  4.         scalar c43 = c43 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c44, regexs(1)) == 0 {\n  4.         scalar c44 = c44 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c45, regexs(1)) == 0 {\n  4.         scalar c45 = c45 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c46, regexs(1)) == 0 {\n  4.         scalar c46 = c46 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c47, regexs(1)) == 0 {\n  4.         scalar c47 = c47 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c48, regexs(1)) == 0 {\n  4.         scalar c48 = c48 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c49, regexs(1)) == 0 {\n  4.         scalar c49 = c49 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c50, regexs(1)) == 0 {\n  4.         scalar c50 = c50 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c51, regexs(1)) == 0 {\n  4.         scalar c51 = c51 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c52, regexs(1)) == 0 {\n  4.         scalar c52 = c52 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c53, regexs(1)) == 0 {\n  4.         scalar c53 = c53 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c54, regexs(1)) == 0 {\n  4.         scalar c54 = c54 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c55, regexs(1)) == 0 {\n  4.         scalar c55 = c55 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c56, regexs(1)) == 0 {\n  4.         scalar c56 = c56 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c57, regexs(1)) == 0 {\n  4.         scalar c57 = c57 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c58, regexs(1)) == 0 {\n  4.         scalar c58 = c58 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c59, regexs(1)) == 0 {\n  4.         scalar c59 = c59 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c60, regexs(1)) == 0 {\n  4.         scalar c60 = c60 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c61, regexs(1)) == 0 {\n  4.         scalar c61 = c61 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c62, regexs(1)) == 0 {\n  4.         scalar c62 = c62 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c63, regexs(1)) == 0 {\n  4.         scalar c63 = c63 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c64, regexs(1)) == 0 {\n  4.         scalar c64 = c64 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c65, regexs(1)) == 0 {\n  4.         scalar c65 = c65 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c66, regexs(1)) == 0 {\n  4.         scalar c66 = c66 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c67, regexs(1)) == 0 {\n  4.         scalar c67 = c67 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c68, regexs(1)) == 0 {\n  4.         scalar c68 = c68 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c69, regexs(1)) == 0 {\n  4.         scalar c69 = c69 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c70, regexs(1)) == 0 {\n  4.         scalar c70 = c70 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c71, regexs(1)) == 0 {\n  4.         scalar c71 = c71 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c72, regexs(1)) == 0 {\n  4.         scalar c72 = c72 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c73, regexs(1)) == 0 {\n  4.         scalar c73 = c73 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c74, regexs(1)) == 0 {\n  4.         scalar c74 = c74 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c75, regexs(1)) == 0 {\n  4.         scalar c75 = c75 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c76, regexs(1)) == 0 {\n  4.         scalar c76 = c76 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c77, regexs(1)) == 0 {\n  4.         scalar c77 = c77 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c78, regexs(1)) == 0 {\n  4.         scalar c78 = c78 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c79, regexs(1)) == 0 {\n  4.         scalar c79 = c79 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c80, regexs(1)) == 0 {\n  4.         scalar c80 = c80 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c81, regexs(1)) == 0 {\n  4.         scalar c81 = c81 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c82, regexs(1)) == 0 {\n  4.         scalar c82 = c82 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c83, regexs(1)) == 0 {\n  4.         scalar c83 = c83 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c84, regexs(1)) == 0 {\n  4.         scalar c84 = c84 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c85, regexs(1)) == 0 {\n  4.         scalar c85 = c85 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c86, regexs(1)) == 0 {\n  4.         scalar c86 = c86 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c87, regexs(1)) == 0 {\n  4.         scalar c87 = c87 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c88, regexs(1)) == 0 {\n  4.         scalar c88 = c88 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c89, regexs(1)) == 0 {\n  4.         scalar c89 = c89 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c90, regexs(1)) == 0 {\n  4.         scalar c90 = c90 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c91, regexs(1)) == 0 {\n  4.         scalar c91 = c91 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     foreach k in fill stroke {\n  3.       if regexm(`\"`macval(line)'\"', \"`k':#([0-9A-F]+)\") & strpos(c92, regexs(1)) == 0 {\n  4.         scalar c92 = c92 + \" \" + regexs(1)\n  5.       }\n  6.     }\n  7.     file read svg line\n  8.   }\n.   file close svg\n. }\n",
+        "output_files": {},
+        "completed": true
+      }
+    ],
+    "eof_rc": 0,
+    "eof_completed": true,
+    "eof_diagnostic": null,
+    "execution_trace": [],
+    "confinement": null
+  }
+}

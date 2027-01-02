@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "case_id": "corrgram_constant",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 35,
+      "variables": [
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 210
+          },
+          "label": null,
+          "display_format": "%210s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram f, lags(4) rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y rc: 0 | ac1 ac2 ac3 ac4 ac5 ac6 ac7 ac8 lags p1 p2 p3 p4 p5 p6 p7 p8 pac1 pac2 pac3 pac4 pac5 pac6 pac7 pac8 q1 q2 q3 q4 q5 q6 q7 q8: . . . . . . . . 8 . . . . . . . . . . . . . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "corrgram y, lags(4) yw rc: 0 | ac1 ac2 ac3 ac4 lags p1 p2 p3 p4 pac1 pac2 pac3 pac4 q1 q2 q3 q4: . . . . 4 . . . . . . . . . . . ."
+            },
+            {
+              "kind": "str",
+              "value": "wntestq y, lags(4) rc: 0 | df p stat: 0 . 0"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

@@ -21,6 +21,7 @@
 //! Functions and options outside the enumerated scope return an explicit `_rc = 199`.
 
 mod concat;
+mod draws;
 mod modes;
 mod rows;
 mod sorts;
@@ -46,7 +47,8 @@ use crate::commands::stats::reads_results;
 use crate::commands::{
     InRange, ParsedOption, RowSelection, eval_row_mask, eval_row_selection, extract_if_in,
     is_confirmed_name, is_valid_stata_varname, parse_options, resolve_varlist,
-    resolve_varlist_repeats, split_options, split_quoted_tokens, unquote_stata_string,
+    resolve_varlist_repeats, split_options, split_quoted_tokens, starts_quote,
+    unquote_stata_string,
 };
 use crate::dataset::types::stata_f64_sort_key;
 use crate::dataset::{
@@ -56,12 +58,10 @@ use crate::dataset::{
     sort_key_row_pairs_with_threads, sort_numbers,
 };
 use crate::estimation::estimates::with_changed_flag_kept;
-use crate::estimation::sample::{
-    WeightKind, WeightSpec, extract_weight_clause, refuse_random_sample,
-};
+use crate::estimation::sample::{WeightKind, WeightSpec, extract_weight_clause};
 use crate::runtime::expr::{
-    BoundEvalCtx, BoundNumExpr, ByGroupContext, DenseRows, Expr, FLAT_BLOCK_LEN, eval_expr,
-    expr_counts_rows, expr_may_read, parse_expr,
+    BoundEvalCtx, BoundNumExpr, ByGroupContext, DenseRows, Expr, FLAT_BLOCK_LEN,
+    draws as draws_numbers, eval_expr, expr_counts_rows, expr_may_read, parse_expr,
 };
 use crate::runtime::expr_ext::{
     format_parsed, move_row_captures, parse_display_format, stata_number,
@@ -214,7 +214,7 @@ fn eval_numeric_exp_opt(
                 cols: crate::runtime::expr::ColumnView::All(ds.variables()),
                 n_obs,
                 by_ctx,
-                e_sample: ds.active_sample(),
+                e_sample: ds.live_sample(),
             };
             let mut out = vec![MISSING; len];
             match mask {
@@ -251,7 +251,7 @@ fn eval_numeric_exp_opt(
     }
     if !any_on && len > 0 {
         // Still type-check the expression (Stata evaluates it even when no row is selected).
-        let probe = eval_expr(&ast, session, Some(0))?;
+        let probe = session.without_drawing(|| eval_expr(&ast, session, Some(0)))?;
         if probe.is_string() {
             return Err(SessionError::type_mismatch("type mismatch"));
         }
@@ -292,14 +292,15 @@ fn eval_numeric_exp(
     eval_numeric_exp_opt(session, exp, Some(mask))
 }
 
-/// The values that `f`, which evaluates `expr`, gives for the data as `by by_vars:` sees them:
+/// The values that `f`, which evaluates `exprs`, gives for the data as `by by_vars:` sees them:
 /// sorted by group, with the rows of a group in the order `sort` gives them. `f` gets the row of the
 /// data that stands in each row (`None`: the data are sorted already); its values are returned in
-/// the order of the data.
+/// the order of the data. `_n` counts the rows of the group if `in_groups`, or else all sorted rows.
 fn within_groups<T: Copy>(
     session: &mut StataSession,
     by_vars: &[String],
-    expr: &Expr,
+    exprs: &[&Expr],
+    in_groups: bool,
     f: impl FnOnce(&StataSession, Option<&[usize]>) -> Result<Vec<T>, SessionError>,
 ) -> Result<Vec<T>, SessionError> {
     let threads = session.processors();
@@ -321,7 +322,7 @@ fn within_groups<T: Copy>(
                 .iter()
                 .map(|var| &var.name)
                 .filter(|&name| !by_vars.contains(name) && !settings.contains(&Some(name.as_str())))
-                .filter(|name| !expr_may_read(expr, name))
+                .filter(|name| !exprs.iter().any(|expr| expr_may_read(expr, name)))
                 .cloned()
                 .collect();
             sorted.remove_variables(&unread)?;
@@ -333,7 +334,7 @@ fn within_groups<T: Copy>(
         None => None,
     };
     let values = ByGroupContext::from_contiguous_keys(session, by_vars).and_then(|context| {
-        let previous = session.set_by_group_context(Some(context));
+        let previous = session.set_by_group_context(in_groups.then_some(context));
         // It names rows of the data in their own order.
         let restriction = session.set_row_restriction(None);
         let values = f(session, order.as_deref());
@@ -623,12 +624,14 @@ struct EgenCall {
     in_mask: Option<Vec<bool>>,
     /// The rows of `mask`, if they are few and the function can do with these alone.
     few_rows: Option<Vec<usize>>,
+    /// Set if the argument or the condition draws random numbers.
+    draws: Option<draws::Draws>,
     by_vars: Vec<String>,
     by_from_option: bool,
     opts: Vec<ParsedOption>,
     /// The argument expression evaluated over the sample, computed once and shared by the
-    /// generated variable and the `r()` results (a stochastic argument such as `runiform()`
-    /// must draw exactly once per selected observation, as in Stata).
+    /// generated variable and the `r()` results, so that random numbers in it are drawn once.
+    /// Functions that read it again and again are in [`draws`].
     values: std::cell::RefCell<Option<Vec<StataNum>>>,
     /// The same in `few_rows` alone.
     few_values: std::cell::RefCell<Option<Vec<StataNum>>>,
@@ -667,7 +670,7 @@ impl EgenCall {
     /// The argument expression over the sample (evaluated on first use only), missing outside
     /// it.
     ///
-    /// Black-box Stata 19.5 (seed 666, 18 observations): `total/sum/mean/sd/min/max/count`
+    /// Black-box Stata 19.5 (seed 666, 18 observations): without groups `total/sum/mean/sd/min/max/count`
     /// evaluate the expression for every observation of the `in` range (all observations
     /// without `in`), whatever the `if` condition (`egen m = mean(runiform()) if g == 1` draws
     /// 18 times, `in 4/9` draws 6, `if g == 1 in 4/12` draws 9), while `median()` and
@@ -731,6 +734,14 @@ impl EgenCall {
         }
     }
 
+    /// The mask for data whose rows stand in `order`.
+    fn mask_in(&self, order: Option<&[usize]>) -> Vec<bool> {
+        match order {
+            Some(order) => order.iter().map(|&row| self.mask[row]).collect(),
+            None => self.mask.clone(),
+        }
+    }
+
     fn only_selected(&self, values: &mut [StataNum]) {
         if !self.all_selected {
             for (value, &on) in values.iter_mut().zip(&self.mask) {
@@ -755,14 +766,13 @@ impl EgenCall {
         let Some(expr) = row_counting_expr(&self.args) else {
             return Ok(());
         };
-        let mut values = within_groups(session, &self.by_vars, &expr, |session, order| {
-            // `sum()` leaves out the rows that are not selected in these two only.
-            let selected = matches!(self.func.as_str(), "min" | "max").then(|| match order {
-                Some(order) => order.iter().map(|&row| self.mask[row]).collect(),
-                None => self.mask.clone(),
-            });
-            eval_numeric_exp_opt(session, &self.args, selected.as_deref())
-        })?;
+        let mut values =
+            within_groups(session, &self.by_vars, &[&expr], true, |session, order| {
+                // `sum()` leaves out the rows that are not selected in these two only.
+                let selected = matches!(self.func.as_str(), "min" | "max");
+                let selected = selected.then(|| self.mask_in(order));
+                eval_numeric_exp_opt(session, &self.args, selected.as_deref())
+            })?;
         self.only_selected(&mut values);
         *self.values.borrow_mut() = Some(values);
         Ok(())
@@ -854,18 +864,30 @@ fn exec_egen(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
     if func == "count" && egen_argument_is_string(session, &args) {
         args = format!("cond(({args}) != \"\", 1, .)");
     }
-    let before = session.rng_state();
+    let draws = draws::Draws::new(
+        session,
+        &func,
+        &args,
+        if_expr.as_deref(),
+        in_range.is_some(),
+        !by_vars.is_empty(),
+        kept_opts.iter().any(|opt| opt.name == "missing"),
+    )?;
+    // A condition that is drawn again and again is not read here.
+    let drawn_again = draws.as_ref().is_some_and(draws::Draws::draws_condition);
+    let condition = if_expr.as_deref().filter(|_| !drawn_again);
     // Black-box Stata 19.5: under a `by:` prefix and with `by()`, `_n`/`_N` in the `if` qualifier
     // evaluate within each by-group (e.g. `bysort g: egen s = seq() if _n != 3`). With `in`, which
     // only `by()` allows, they count the rows of the dataset.
-    let counting = if_expr
-        .as_deref()
+    // Random numbers in it are drawn in the order of the groups, too.
+    let counting = condition
         .filter(|_| by_from_option && in_range.is_none())
-        .and_then(row_counting_expr);
+        .and_then(|source| parse_expr(source).ok())
+        .filter(|expr| expr_counts_rows(expr) || draws_numbers(expr));
     let selection = match counting {
         Some(expr) => {
-            let holds = within_groups(session, &by_vars, &expr, |session, _| {
-                eval_row_mask(session, if_expr.as_deref(), None)
+            let holds = within_groups(session, &by_vars, &[&expr], true, |session, _| {
+                eval_row_mask(session, condition, None)
             })?;
             let mut mask = eval_row_mask(session, None, None)?;
             for (on, holds) in mask.iter_mut().zip(holds) {
@@ -873,31 +895,8 @@ fn exec_egen(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
             }
             RowSelection::Mask(mask)
         }
-        None => eval_row_selection(session, if_expr.as_deref(), in_range.as_ref())?,
+        None => eval_row_selection(session, condition, in_range.as_ref())?,
     };
-    // These draw random numbers in `if` once. Others compute from one sample and fill another, and
-    // with groups the data are sorted first (black-box).
-    let once = [
-        "median",
-        "pctile",
-        "rank",
-        "mode",
-        "tag",
-        "group",
-        "cut",
-        "seq",
-        "rowmean",
-        "rowmin",
-        "rowmax",
-        "rowmedian",
-        "rowpctile",
-        "anycount",
-        "anymatch",
-        "anyvalue",
-    ];
-    if !by_vars.is_empty() || !once.contains(&func.as_str()) {
-        refuse_random_sample(session, &before, &format!("egen, {func}()"))?;
-    }
     let saved_ctx = session.set_by_group_context(None);
     let in_mask = if in_range.is_some() {
         eval_row_mask(session, None, in_range.as_ref()).map(Some)
@@ -921,6 +920,21 @@ fn exec_egen(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
             | "rank"
             | "std"
     ) && storage.is_none_or(|storage| !storage.is_string());
+    if n_obs == 0 && (reads_its_rows_only || matches!(func.as_str(), "mode" | "pc")) {
+        // Black-box Stata 19.5: the argument is read without any observation, too. There are no
+        // groups then, and most functions end without their variable.
+        let argument = parse_expr(&args)?;
+        let value = crate::commands::data::probe_expr_side_effect_free(session, &argument, None)?;
+        if func != "mode" {
+            value.as_num()?;
+            if !by_vars.is_empty() {
+                return Err(SessionError::runtime(
+                    111,
+                    format!("variable {newvar} not found"),
+                ));
+            }
+        }
+    }
     let few_rows = selection.few_rows(n_obs).filter(|_| reads_its_rows_only);
     let mask = match selection {
         RowSelection::Mask(mask) => mask,
@@ -954,6 +968,7 @@ fn exec_egen(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
         mask,
         in_mask,
         few_rows,
+        draws,
         by_vars,
         by_from_option,
         opts: kept_opts,
@@ -962,9 +977,11 @@ fn exec_egen(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
         whole: std::cell::OnceCell::new(),
     };
     let saved_ctx = session.set_by_group_context(None);
-    let result = call
-        .evaluate_within_groups(session)
-        .and_then(|()| run_egen(session, &call));
+    let prepared = match &call.draws {
+        Some(draws) => draws.keep_values(session, &call),
+        None => call.evaluate_within_groups(session),
+    };
+    let result = prepared.and_then(|()| run_egen(session, &call));
     session.set_by_group_context(saved_ctx);
     let ran_ado = result?;
     if ran_ado {
@@ -1469,11 +1486,27 @@ fn build_egen_packed_col<P: PackedNum + Send + Sync>(
     PackedCol::from(data)
 }
 
+/// Adds the new variable with a value for every row.
+fn add_drawn(
+    session: &mut StataSession,
+    call: &EgenCall,
+    cells: &[StataNum],
+) -> Result<(), SessionError> {
+    let storage = call.storage.unwrap_or(session.default_numeric_type());
+    add_numeric_var(session, &call.newvar, storage, cells, None)?;
+    report_missing_generated(session, cells);
+    Ok(())
+}
+
 fn egen_group_stat(
     session: &mut StataSession,
     call: &EgenCall,
     stat: GroupStat,
 ) -> Result<(), SessionError> {
+    if let Some(draws) = call.draws.as_ref().filter(|draws| draws.reads_again(call)) {
+        let cells = draws.cells(session, call, |x, _, _| x)?;
+        return add_drawn(session, call, &cells);
+    }
     let missing_opt = call.flag("missing", 1);
     // With `missing`, `min()` and `max()` also look at missing values.
     let with_missing = missing_opt && matches!(stat, GroupStat::Min | GroupStat::Max);
@@ -1918,6 +1951,11 @@ fn egen_std(session: &mut StataSession, call: &EgenCall) -> Result<(), SessionEr
     if target_sd <= 0.0 {
         return Err(SessionError::runtime(125, "sd() must be positive"));
     }
+    if let Some(draws) = call.draws.as_ref().filter(|draws| draws.reads_again(call)) {
+        let scaled = |x: f64, mean: f64, sd: f64| (x - mean) / sd * target_sd + target_mean;
+        let cells = draws.cells(session, call, scaled)?;
+        return add_std(session, call, None, &cells);
+    }
     let Sample {
         rows,
         values,
@@ -1948,12 +1986,22 @@ fn egen_std(session: &mut StataSession, call: &EgenCall) -> Result<(), SessionEr
             _ => MISSING,
         })
         .collect();
+    add_std(session, call, rows, &out)
+}
+
+/// Adds the new variable of `std()`, which has the values `out` in `rows`.
+fn add_std(
+    session: &mut StataSession,
+    call: &EgenCall,
+    rows: Option<&[usize]>,
+    out: &[StataNum],
+) -> Result<(), SessionError> {
     let storage = call.storage.unwrap_or(session.default_numeric_type());
     let std_label_bytes = crate::byte_text::truncate_label_bytes(
         format!("Standardized values of {}", call.args.trim()).as_bytes(),
         80,
     );
-    let col = call.column(rows, storage, &out)?;
+    let col = call.column(rows, storage, out)?;
     let mut var = StataVariable::new(call.newvar.as_str(), col);
     var.set_label_bytes(Some(std_label_bytes));
     session.dataset_mut().add_variable(var)?;
@@ -2495,8 +2543,9 @@ fn egen_rank(session: &mut StataSession, call: &EgenCall) -> Result<(), SessionE
         values,
         ids,
         n_groups,
-    } = call.sample(session, |call| {
-        eval_numeric_exp(session, &call.args, &call.mask)
+    } = call.sample(session, |call| match call.values.borrow().as_ref() {
+        Some(values) => Ok(values.clone()),
+        None => eval_numeric_exp(session, &call.args, &call.mask),
     })?;
     let field = call.flag("field", 1);
     let track = call.flag("track", 1);
@@ -3617,6 +3666,16 @@ pub(crate) fn label_key(v: StataNum) -> Option<i32> {
     }
 }
 
+/// As much of a label as `decode` and `egen, concat()` keep: at most `max` bytes, and no part of a
+/// letter.
+fn first_bytes_of_label(text: &[u8], max: usize) -> &[u8] {
+    let len = match std::str::from_utf8(text) {
+        Ok(text) => text.floor_char_boundary(max),
+        Err(_) => text.len().min(max),
+    };
+    &text[..len]
+}
+
 pub(crate) fn lookup_value_label<'a>(
     ds: &'a StataDataset,
     var: &StataVariable,
@@ -3720,9 +3779,11 @@ pub(crate) fn fix_label_formats(ds: &mut StataDataset, label_name: &str, only_va
     }
 }
 
+/// The first word, which a quote ends as well as a blank (`label variable x"text"`), and the rest.
 fn split_first_word(s: &str) -> (&str, &str) {
     let t = s.trim_start();
-    match t.find(char::is_whitespace) {
+    let ends = |(at, c): (usize, char)| c.is_whitespace() || at > 0 && starts_quote(&t[at..]);
+    match t.char_indices().find(|&end| ends(end)).map(|(at, _)| at) {
         Some(i) => (&t[..i], t[i..].trim()),
         None => (t, ""),
     }
@@ -4605,14 +4666,8 @@ fn exec_decode(session: &mut StataSession, rest: &str) -> Result<(), SessionErro
         })
         .unwrap_or(0);
     let text_of = |code: i32| -> &[u8] {
-        let Some(text) = ds.value_label_entry_bytes(lname, code) else {
-            return &[];
-        };
-        let len = match std::str::from_utf8(text) {
-            Ok(text) => crate::dataset::truncate_utf8_bytes(text, maxlen).len(),
-            Err(_) => text.len().min(maxlen),
-        };
-        &text[..len]
+        ds.value_label_entry_bytes(lname, code)
+            .map_or(&[], |text| first_bytes_of_label(text, maxlen))
     };
     // Many observations share few labels: each label is looked up once.
     let mut texts: HashMap<i32, &[u8], FxBuildHasher> = HashMap::default();
@@ -6449,6 +6504,29 @@ struct TabOpts {
     sort: bool,
 }
 
+impl TabOpts {
+    /// Whether a test or a measure of association of a two-way table is asked for.
+    fn any_statistic(&self) -> bool {
+        self.chi2 || self.lrchi2 || self.cramers_v || self.gamma || self.taub || self.exact > 0
+    }
+}
+
+/// The tests and measures of association of a two-way table need counts. The error of Stata 19.5
+/// for a table with other weights, which comes before the weights are checked.
+pub(crate) fn weight_without_tests(kind: WeightKind) -> Option<SessionError> {
+    match kind {
+        WeightKind::Analytic => Some(SessionError::runtime(
+            406,
+            "tests and measures of association not allowed with aweights",
+        )),
+        WeightKind::Importance => Some(SessionError::runtime(
+            198,
+            "tests and measures of association not allowed with iweights",
+        )),
+        _ => None,
+    }
+}
+
 fn parse_tab_opts(raw: &str) -> Result<TabOpts, SessionError> {
     let mut t = TabOpts::default();
     for o in parse_options(raw)? {
@@ -6754,6 +6832,7 @@ fn exec_tabulate(session: &mut StataSession, rest: &str) -> Result<(), SessionEr
     if let Some(w) = &weight
         && w.kind == WeightKind::Probability
     {
+        session.r_returns_mut().clear();
         return Err(SessionError::runtime(101, "pweights not allowed"));
     }
     let (varlist_raw, if_expr, in_range) = extract_if_in(&body)?;
@@ -6777,6 +6856,13 @@ fn exec_tabulate(session: &mut StataSession, rest: &str) -> Result<(), SessionEr
     let mut weights: Option<Vec<f64>> = match &weight {
         Some(w) => {
             let vals = eval_numeric_exp(session, &w.expr, &mask)?;
+            if vars.len() == 2
+                && opts.any_statistic()
+                && let Some(error) = weight_without_tests(w.kind)
+            {
+                session.r_returns_mut().clear();
+                return Err(error);
+            }
             let mut out = Vec::with_capacity(vals.len());
             for (row, v) in vals.iter().enumerate() {
                 match v.finite() {
@@ -6851,9 +6937,11 @@ fn exec_tabulate(session: &mut StataSession, rest: &str) -> Result<(), SessionEr
     }
 }
 
-/// A frequency in 11 characters. Black-box Stata 19.5: 11 digits if they fit without the zeros at the
-/// end, else `%11.0gc`. A table of a billion or more has no commas.
-fn frequency_text(x: f64, has_commas: bool) -> String {
+/// A frequency in `width` characters, 11 in a one-way and 10 in a two-way table. Black-box Stata
+/// 19.5: as many digits as `width` leaves beside the commas if they fit without the zeros at the end,
+/// else `%11.0gc` or `%10.0gc`. There are no commas where `total` has too many digits for them.
+fn frequency_text(x: f64, width: usize, total: f64) -> String {
+    let has_commas = total < 10f64.powi(width as i32 - 2) - 0.5;
     let shown = |x: f64, format: &str| {
         let format = parse_display_format(format).expect("a valid format");
         let text = format_parsed(StataNum::Finite(x), &format).unwrap_or_default();
@@ -6866,10 +6954,14 @@ fn frequency_text(x: f64, has_commas: bool) -> String {
             _ => text.to_string(),
         }
     };
-    let fits = |text: &String| text.len() <= 11;
-    if (1e-4..1e11).contains(&x) {
-        let digits = 10 - x.log10().floor() as i32;
-        let text = format!("{x:.*}", digits.max(0) as usize);
+    let fits = |text: &String| text.len() <= width;
+    if (1e-4..10f64.powi(width as i32)).contains(&x) {
+        let exponent = x.log10().floor() as i32;
+        let commas = if has_commas { exponent.max(0) / 3 } else { 0 };
+        let digits = width as i32 - 1 - commas - exponent;
+        // Without decimals a half is rounded up, not to even.
+        let rounded = if digits > 0 { x } else { x.round() };
+        let text = format!("{rounded:.*}", digits.max(0) as usize);
         let text = if text.contains('.') {
             text.trim_end_matches('0').trim_end_matches('.')
         } else {
@@ -6880,7 +6972,8 @@ fn frequency_text(x: f64, has_commas: bool) -> String {
             return text;
         }
     }
-    let text = shown(x, if has_commas { "%11.0gc" } else { "%11.0g" });
+    let commas = if has_commas { "c" } else { "" };
+    let text = shown(x, &format!("%{width}.0g{commas}"));
     Some(with_commas(&text)).filter(fits).unwrap_or(text)
 }
 
@@ -6966,7 +7059,7 @@ fn tabulate_oneway(
         // `quietly tabulate` is for `r()` and `matcell()`: the lines would take most of the time.
         let ds = session.dataset();
         let var = ds.variable(&axis.name).expect("resolved");
-        let number = |x| frequency_text(x, total < 1e9);
+        let number = |x| frequency_text(x, 11, total);
         let mut lines = vec![
             String::new(),
             format!(
@@ -7206,7 +7299,7 @@ fn fisher_exact(
 
 /// One per-cell measure of a two-way table, in Stata's display (and key) order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TabMeasure {
+pub(super) enum TabMeasure {
     /// Raw cell count (omitted under `nofreq`).
     Frequency,
     /// `100 * count / row total` (`row`).
@@ -7252,31 +7345,11 @@ impl TabMeasure {
             }
         };
         match self {
-            Self::Frequency => format!("{:>10}", tab_frequency_text(count)),
+            Self::Frequency => format!("{:>10}", frequency_text(count, 10, total)),
             Self::Row => percent(row_total),
             Self::Column => percent(col_total),
             Self::Cell => percent(total),
         }
-    }
-}
-
-/// Table frequency text: integral counts with thousands separators (`1,234`), others `%9.0g`.
-fn tab_frequency_text(count: f64) -> String {
-    if count.fract() == 0.0 && count.abs() < 1e15 {
-        let digits = format!("{:.0}", count.abs());
-        let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
-        for (i, ch) in digits.chars().enumerate() {
-            if i > 0 && (digits.len() - i) % 3 == 0 {
-                grouped.push(',');
-            }
-            grouped.push(ch);
-        }
-        if count < 0.0 {
-            grouped.insert(0, '-');
-        }
-        grouped
-    } else {
-        format_stata_number(count)
     }
 }
 
@@ -7285,7 +7358,7 @@ fn tab_frequency_text(count: f64) -> String {
 /// columns, then one line per measure for each row category and for the `Total` row. Each
 /// category column is 10 wide plus a separator; rows are separated by rules when more than one
 /// measure is shown.
-fn render_twoway_table(
+pub(super) fn render_twoway_table(
     row_name: &str,
     col_name: &str,
     row_labels: &[String],
@@ -7320,7 +7393,7 @@ fn render_twoway_table(
     let total: f64 = row_totals.iter().sum();
     let area = 11 * col_labels.len();
     let title = truncate_chars(col_name, area);
-    let indent = area.saturating_sub(title.chars().count()) / 2;
+    let indent = area.saturating_sub(title.chars().count()).div_ceil(2);
     lines.push(format!("{:10} |{}{title}", "", " ".repeat(indent)));
     let header: String = col_labels
         .iter()
@@ -7413,9 +7486,7 @@ fn tabulate_twoway(
     } else {
         (None, None)
     };
-    let any_statistic =
-        opts.chi2 || opts.lrchi2 || opts.cramers_v || opts.gamma || opts.taub || opts.exact > 0;
-    if any_statistic && (stats.is_some() || fisher.is_some()) {
+    if opts.any_statistic() && (stats.is_some() || fisher.is_some()) {
         // A blank line separates the statistics from the table.
         session.write_output_line("");
     }
@@ -7540,6 +7611,11 @@ fn egen_pc(session: &mut StataSession, call: &EgenCall) -> Result<(), SessionErr
             )));
         }
     }
+    let scale = if prop { 1.0 } else { 100.0 };
+    if let Some(draws) = call.draws.as_ref().filter(|draws| draws.reads_again(call)) {
+        let cells = draws.cells(session, call, |x, _, sum| x / sum * scale)?;
+        return add_drawn(session, call, &cells);
+    }
     let values = call.values(session)?;
     let (ids, n_groups) = group_index(session.dataset(), &call.by_vars, session.processors())?;
     let mut sums = vec![0.0f64; n_groups];
@@ -7548,7 +7624,6 @@ fn egen_pc(session: &mut StataSession, call: &EgenCall) -> Result<(), SessionErr
             sums[ids[row]] += x;
         }
     }
-    let scale = if prop { 1.0 } else { 100.0 };
     let out: Vec<StataNum> = (0..call.mask.len())
         .map(|r| {
             if !call.mask[r] {
@@ -8310,7 +8385,7 @@ fn exec_tabi(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
             "pop",
             ColumnData::from_finite_doubles(p_col),
         ))?;
-        *session.dataset_mut() = ds;
+        session.exchange_dataset(ds);
     }
 
     let row_labels: Vec<String> = (1..=n_rows).map(|i| i.to_string()).collect();
@@ -8569,7 +8644,7 @@ fn exec_uselabel(session: &mut StataSession, rest: &str) -> Result<(), SessionEr
     ))?;
     let trunc_col = numeric_column(StataStorageType::Byte, &truncs)?;
     ds.add_variable(StataVariable::new("trunc", trunc_col))?;
-    *session.dataset_mut() = ds;
+    session.exchange_dataset(ds);
     Ok(())
 }
 
@@ -8750,10 +8825,22 @@ mod tabulate_tests {
 
     #[test]
     fn frequencies_use_thousands_separators() {
-        assert_eq!(tab_frequency_text(11.0), "11");
-        assert_eq!(tab_frequency_text(1_000.0), "1,000");
-        assert_eq!(tab_frequency_text(1_234_567.0), "1,234,567");
-        assert_eq!(tab_frequency_text(2.5), "2.5");
+        for (count, text) in [
+            (11.0, "11"),
+            (1_000.0, "1,000"),
+            (1_234_567.0, "1,234,567"),
+            (2.5, "2.5"),
+            (1.999_999_999_999_999_6, "2"),
+            (38.349_999_904_632_57, "38.3499999"),
+            (1_234.567_890_1, "1,234.568"),
+        ] {
+            assert_eq!(frequency_text(count, 10, 1e7), text);
+        }
+        assert_eq!(frequency_text(1_000.0, 10, 1e8), "1000");
+        assert_eq!(frequency_text(80_000_000.5, 10, 9e7), "80,000,001");
+        assert_eq!(frequency_text(1_000.0, 11, 1e8), "1,000");
+        assert_eq!(frequency_text(1_234.567_890_1, 11, 1e8), "1,234.56789");
+        assert_eq!(frequency_text(1_234.567_891_2, 11, 1e8), "1,234.5679");
     }
 }
 

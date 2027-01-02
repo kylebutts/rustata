@@ -1536,7 +1536,7 @@ fn exec_outsheet(session: &mut StataSession, rest: &str) -> Result<(), SessionEr
     }
     let (varlist_raw, raw_path, if_expr, in_range) =
         crate::commands::io::parse_export_delimited_main(main)?;
-    let vars = resolve_varlist(session.dataset(), &varlist_raw, true)?;
+    let vars = crate::commands::resolve_exported_vars(session.dataset(), &varlist_raw)?;
     let mask = eval_row_mask(session, if_expr.as_deref(), in_range.as_ref())?;
     let mut path = session.lexical_path(&raw_path);
     if path.extension().is_none() {
@@ -2756,10 +2756,11 @@ fn exec_drawnorm(session: &mut StataSession, rest: &str) -> Result<(), SessionEr
         return refuse(2000, "no observations");
     }
     let n = n as usize;
+    if !call.contains_key("clear") && n != old_n && session.dataset().is_dirty() {
+        return refuse(4, "no; dataset in memory has changed since last saved");
+    }
+    session.check_rng()?;
     if call.contains_key("clear") || n != old_n {
-        if !call.contains_key("clear") && session.dataset().is_dirty() {
-            return refuse(4, "no; dataset in memory has changed since last saved");
-        }
         crate::commands::data::exec_drop(session, "_all")?;
         let data = session.dataset_mut();
         data.replace_characteristics_raw(std::collections::BTreeMap::new());
@@ -3043,6 +3044,7 @@ fn central_t_cdf(t: f64, df: f64) -> f64 {
     if t >= 0.0 { 1.0 - 0.5 * ib } else { 0.5 * ib }
 }
 
+/// Infinite where no number is large enough, as with nearly no degrees of freedom.
 fn inv_central_t(p: f64, df: f64) -> f64 {
     if (p - 0.5).abs() <= 1e-15 {
         return 0.0;
@@ -3051,90 +3053,82 @@ fn inv_central_t(p: f64, df: f64) -> f64 {
         return -inv_central_t(1.0 - p, df);
     }
     let mut hi = inv_std_normal(p).max(1.0);
-    while central_t_cdf(hi, df) < p && hi < 1e9 {
+    while central_t_cdf(hi, df) < p {
+        if hi >= 1e9 {
+            return f64::INFINITY;
+        }
         hi *= 2.0;
     }
-    let mut lo = 0.0_f64;
-    for _ in 0..80 {
+    halve(0.0, hi, 80, |t| central_t_cdf(t, df) < p)
+}
+
+/// `P(T_{df, ncp} <= t)`, and that of a normal distribution where the degrees of freedom have (nearly) no end.
+fn noncentral_t_cdf(t: f64, df: f64, ncp: f64) -> f64 {
+    if t.is_infinite() {
+        return if t > 0.0 { 1.0 } else { 0.0 };
+    }
+    if !df.is_finite() || df > 1e7 {
+        return std_normal_cdf(t - ncp);
+    }
+    crate::estimation::postest::noncentral_t_cdf(df, ncp, t)
+}
+
+/// The test of one or two means at one sample size. Its critical value is worked out once.
+struct MeanTest {
+    df: f64,
+    onesided: bool,
+    known_sd: bool,
+    critical: f64,
+}
+
+impl MeanTest {
+    fn new(df: f64, alpha: f64, onesided: bool, known_sd: bool) -> Self {
+        let p = 1.0 - if onesided { alpha } else { 0.5 * alpha };
+        let critical = if known_sd {
+            inv_std_normal(p)
+        } else {
+            inv_central_t(p, df)
+        };
+        Self {
+            df,
+            onesided,
+            known_sd,
+            critical,
+        }
+    }
+
+    fn power(&self, ncp: f64) -> f64 {
+        let at = self.critical;
+        match (self.known_sd, self.onesided) {
+            (true, true) => 1.0 - std_normal_cdf(at - ncp.abs()),
+            (true, false) => (1.0 - std_normal_cdf(at - ncp)) + std_normal_cdf(-at - ncp),
+            (false, true) => 1.0 - noncentral_t_cdf(at, self.df, ncp.abs()),
+            (false, false) => {
+                (1.0 - noncentral_t_cdf(at, self.df, ncp)) + noncentral_t_cdf(-at, self.df, ncp)
+            }
+        }
+    }
+}
+
+fn t_test_power(df: f64, ncp: f64, alpha: f64, onesided: bool, known_sd: bool) -> f64 {
+    MeanTest::new(df, alpha, onesided, known_sd).power(ncp)
+}
+
+/// The point between `lo` and `hi` at which `is_below` changes from true to false, after at most `steps` halvings.
+/// Ends as soon as no number lies between the two: further halvings would change nothing.
+fn halve(mut lo: f64, mut hi: f64, steps: usize, is_below: impl Fn(f64) -> bool) -> f64 {
+    for _ in 0..steps {
         let mid = 0.5 * (lo + hi);
-        if central_t_cdf(mid, df) < p {
+        if mid == lo || mid == hi {
+            return mid;
+        }
+        if is_below(mid) {
             lo = mid;
         } else {
             hi = mid;
         }
     }
     0.5 * (lo + hi)
-}
-
-/// Exact noncentral-t CDF `P(T_{df, ncp} <= t)` via Lenth's Poisson-weighted incomplete beta
-/// series (accurate to ~1e-12 across finite `df` and `ncp`).
-fn noncentral_t_cdf(t: f64, df: f64, ncp: f64) -> f64 {
-    if !df.is_finite() || df > 1e7 {
-        return std_normal_cdf(t - ncp);
-    }
-    if t < 0.0 {
-        return 1.0 - noncentral_t_cdf(-t, df, -ncp);
-    }
-    if ncp == 0.0 {
-        return central_t_cdf(t, df);
-    }
-    let x = (t * t) / (t * t + df);
-    let lam = 0.5 * ncp * ncp;
-    let base = std_normal_cdf(-ncp);
-    // Start around Poisson mode k0 = floor(lam) to avoid underflow when lam is large.
-    let k0 = lam.floor() as usize;
-    let log_pois =
-        |k: usize| -> f64 { -lam + (k as f64) * lam.ln() - ln_gamma_lanczos((k + 1) as f64) };
-    let log_q =
-        |k: usize| -> f64 { -lam + (k as f64 + 0.5) * lam.ln() - ln_gamma_lanczos(k as f64 + 1.5) };
-    let sign_ncp = if ncp >= 0.0 { 1.0 } else { -1.0 };
-    let term_at = |k: usize| -> f64 {
-        let pk = log_pois(k).exp();
-        let qk = sign_ncp * log_q(k).exp();
-        let i1 = reg_inc_beta(k as f64 + 0.5, 0.5 * df, x);
-        let i2 = reg_inc_beta(k as f64 + 1.0, 0.5 * df, x);
-        0.5 * (pk * i1 + qk * i2)
-    };
-    let mut sum = term_at(k0);
-    // Walk upwards from k0
-    let mut k = k0 + 1;
-    while k < k0 + 400 {
-        let term = term_at(k);
-        sum += term;
-        if term.abs() <= 1e-14 * (sum.abs() + base.abs() + 1e-30) {
-            break;
-        }
-        k += 1;
-    }
-    // Walk downwards from k0
-    let mut k_down = k0;
-    while k_down > 0 {
-        k_down -= 1;
-        let term = term_at(k_down);
-        sum += term;
-        if term.abs() <= 1e-14 * (sum.abs() + base.abs() + 1e-30) {
-            break;
-        }
-    }
-    (base + sum).clamp(0.0, 1.0)
-}
-
-fn t_test_power(df: f64, ncp: f64, alpha: f64, onesided: bool, known_sd: bool) -> f64 {
-    if known_sd {
-        if onesided {
-            let zc = inv_std_normal(1.0 - alpha);
-            1.0 - std_normal_cdf(zc - ncp.abs())
-        } else {
-            let zc = inv_std_normal(1.0 - 0.5 * alpha);
-            (1.0 - std_normal_cdf(zc - ncp)) + std_normal_cdf(-zc - ncp)
-        }
-    } else if onesided {
-        let tc = inv_central_t(1.0 - alpha, df);
-        1.0 - noncentral_t_cdf(tc, df, ncp.abs())
-    } else {
-        let tc = inv_central_t(1.0 - 0.5 * alpha, df);
-        (1.0 - noncentral_t_cdf(tc, df, ncp)) + noncentral_t_cdf(-tc, df, ncp)
-    }
 }
 
 fn solve_ncp_for_power(
@@ -3149,19 +3143,11 @@ fn solve_ncp_for_power(
     .abs()
     .max(1.0)
         * 1.5;
-    while t_test_power(df, hi, alpha, onesided, known_sd) < target_power && hi < 1e6 {
+    let test = MeanTest::new(df, alpha, onesided, known_sd);
+    while test.power(hi) < target_power && hi < 1e6 {
         hi *= 2.0;
     }
-    let mut lo = 0.0_f64;
-    for _ in 0..80 {
-        let mid = 0.5 * (lo + hi);
-        if t_test_power(df, mid, alpha, onesided, known_sd) < target_power {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    0.5 * (lo + hi)
+    halve(0.0, hi, 80, |ncp| test.power(ncp) < target_power)
 }
 
 /// Exact binomial PMF `P(X = k)` for `X ~ Binomial(n, p)` using log-gamma.
@@ -3440,15 +3426,62 @@ fn solve_continuous_sample_size(
         lo = hi;
         hi *= 2.0;
     }
-    for _ in 0..90 {
-        let mid = 0.5 * (lo + hi);
-        if power_fn(mid) < target {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
+    halve(lo, hi, 90, |n| power_fn(n) < target)
+}
+
+/// The smallest whole number of observations with a power of at least `target`, for a `t` test of means.
+///
+/// `shape` gives the degrees of freedom and the noncentrality at a sample size; both grow with it, and so does the
+/// power. The search therefore only looks at whole numbers near the answer. The result is the same whole number that
+/// [`solve_continuous_sample_size`] leads to, or `None` where that is not certain: in very small and very large
+/// samples, and where the power at a whole number is too close to the target.
+fn whole_sample_size(
+    min_n: f64,
+    guess: f64,
+    target: f64,
+    shape: impl Fn(f64) -> (f64, f64),
+    power: impl Fn(f64) -> f64,
+) -> Option<f64> {
+    const MOST_TRIES: usize = 12;
+    const MOST_DF: f64 = 1e6;
+    const MOST_NCP: f64 = 20.0;
+    // Far more than the rounding errors of a computed power, which grow with the degrees of freedom.
+    let clear = |df: f64| 1e-8 + 5e-13 * df;
+
+    if power(min_n) >= target {
+        return Some(min_n);
     }
-    0.5 * (lo + hi)
+    let fewest = (4.0 * min_n.max(1.0)).ceil();
+    let wanted = inv_std_normal(target);
+    let (mut below, mut reaches) = (fewest - 1.0, f64::INFINITY);
+    let mut knows_below = false;
+    let mut n = guess.ceil().max(fewest);
+    for _ in 0..MOST_TRIES {
+        // The full search may look at sizes of up to four times this one.
+        let (df, ncp) = shape(4.0 * n);
+        let is_exact = df <= MOST_DF && ncp.abs() <= MOST_NCP;
+        let p = if is_exact { power(n) } else { f64::NAN };
+        let distance = (p - target).abs();
+        if distance.is_nan() || distance <= clear(df) {
+            return None;
+        }
+        if p < target {
+            (below, knows_below) = (n, true);
+        } else {
+            reaches = n;
+        }
+        if reaches - below == 1.0 {
+            return knows_below.then_some(reaches);
+        }
+        // The power is close to that of a normal test whose noncentrality grows with the root of the sample size.
+        let ncp = shape(n).1.abs();
+        let next = n * (1.0 + (wanted - inv_std_normal(p)) / ncp).powi(2);
+        if !next.is_finite() {
+            return None;
+        }
+        n = next.ceil().max(below + 1.0).min(reaches - 1.0);
+    }
+    None
 }
 
 /// Parse `power`'s positional numeric arguments, supporting bare numbers and parenthesized
@@ -3631,10 +3664,13 @@ fn eval_power_row(inp: &PowerRowInput<'_>) -> Result<PowerRowOutput, SessionErro
                     a + b - 2.0
                 }
             };
-            let twomeans_pwr = |a: f64, b: f64, delta: f64| -> f64 {
+            let twomeans_shape = |a: f64, b: f64, delta: f64| -> (f64, f64) {
                 let se = (sd1 * sd1 / a + sd2 * sd2 / b).sqrt();
-                let df = twomeans_df(a, b);
-                t_test_power(df, delta / se, alpha, onesided, knownsd)
+                (twomeans_df(a, b), delta / se)
+            };
+            let twomeans_pwr = |a: f64, b: f64, delta: f64| -> f64 {
+                let (df, ncp) = twomeans_shape(a, b, delta);
+                t_test_power(df, ncp, alpha, onesided, knownsd)
             };
 
             let (n1, n2, n_tot, m2, power, power_a) = if let Some(m2) = m2_given {
@@ -3698,10 +3734,17 @@ fn eval_power_row(inp: &PowerRowInput<'_>) -> Result<PowerRowOutput, SessionErro
                     } else {
                         2.0_f64 / (1.0_f64 + nratio) + 1e-6
                     };
-                    let n1_c =
-                        solve_continuous_sample_size(min_n1, approx_n1.max(min_n1), target, |a| {
-                            twomeans_pwr(a, a * nratio, delta)
-                        });
+                    let shape = |a: f64| twomeans_shape(a, a * nratio, delta);
+                    let power_at = |a: f64| twomeans_pwr(a, a * nratio, delta);
+                    let guess = approx_n1.max(min_n1);
+                    let whole = if nfractional || knownsd {
+                        None
+                    } else {
+                        whole_sample_size(min_n1, guess, target, shape, power_at)
+                    };
+                    let n1_c = whole.unwrap_or_else(|| {
+                        solve_continuous_sample_size(min_n1, guess, target, power_at)
+                    });
                     let n2_c = n1_c * nratio;
                     if nfractional {
                         if n1_c < 2.0 || n2_c < 2.0 {
@@ -3895,9 +3938,13 @@ fn eval_power_row(inp: &PowerRowInput<'_>) -> Result<PowerRowOutput, SessionErro
                 ));
             }
             let sd = sd_opt.unwrap_or(1.0);
-            let onemean_pwr = |n: f64, diff: f64| -> f64 {
+            let onemean_shape = |n: f64, diff: f64| -> (f64, f64) {
                 let se = sd / n.sqrt();
-                t_test_power(n - 1.0, diff / se, alpha, onesided, knownsd)
+                (n - 1.0, diff / se)
+            };
+            let onemean_pwr = |n: f64, diff: f64| -> f64 {
+                let (df, ncp) = onemean_shape(n, diff);
+                t_test_power(df, ncp, alpha, onesided, knownsd)
             };
             let (n, ma, power, power_a, solved_n) = if let Some(ma) = ma_given {
                 let diff = ma - m0;
@@ -3931,8 +3978,16 @@ fn eval_power_row(inp: &PowerRowInput<'_>) -> Result<PowerRowOutput, SessionErro
                     let z_b = inv_std_normal(target);
                     let approx = ((z_a + z_b) * sd / diff).powi(2);
                     let min_n = if knownsd { 1e-6 } else { 1.000_001 };
-                    let n_c = solve_continuous_sample_size(min_n, approx.max(2.0), target, |nf| {
-                        onemean_pwr(nf, diff)
+                    let shape = |n: f64| onemean_shape(n, diff);
+                    let power_at = |n: f64| onemean_pwr(n, diff);
+                    let guess = approx.max(2.0);
+                    let whole = if nfractional || knownsd {
+                        None
+                    } else {
+                        whole_sample_size(min_n, guess, target, shape, power_at)
+                    };
+                    let n_c = whole.unwrap_or_else(|| {
+                        solve_continuous_sample_size(min_n, guess, target, power_at)
                     });
                     if nfractional {
                         (n_c, ma, target, Some(target), true)
@@ -8633,10 +8688,10 @@ fn parse_cii_f64(
     {
         return Ok(v);
     }
-    // Under Stata >= 14, reject bare dataset variable names (exact or unambiguous abbreviations,
+    // From version 14.1 on, reject bare dataset variable names (exact or unambiguous abbreviations,
     // even when shadowed by a scalar of the same name) as `r(198)` — excluding the varlist
     // keyword `_all` (which Stata treats as an unknown identifier `r(111)`). Under legacy
-    // `version < 14`, bare variable names evaluate as `var[1]`.
+    // syntax, bare variable names evaluate as `var[1]`.
     let is_bare_ident = !stripped.is_empty()
         && stripped != "_all"
         && stripped
@@ -8791,6 +8846,31 @@ fn cii_inv_beta_upper(a: f64, b: f64, p_upper: f64) -> Option<f64> {
     val.is_finite().then(|| val.clamp(0.0, 1.0))
 }
 
+/// Whether `ci` and `cii` have the syntax without `means`, `proportions` and `variances`.
+///
+/// Black-box Stata 19.5: the version in force decides, also in a program after `version 15, user`.
+/// The new syntax came with 14.1, and at 14 it is an error.
+pub(crate) fn has_old_ci_syntax(session: &StataSession) -> bool {
+    session.version_num() < 14.1
+}
+
+/// Exact limits of the mean of a Poisson variable with `events` in `exposure`.
+pub(crate) fn poisson_limits(events: f64, exposure: f64, alpha: f64) -> [Option<f64>; 2] {
+    let lb = if events == 0.0 {
+        Some(0.0)
+    } else {
+        cii_inv_chi2_lower(2.0 * events, 0.5 * alpha).map(|c| 0.5 * c / exposure)
+    };
+    // Guard `events + 1` against `2^53 + 1 == 2^53` f64 absorption so `events = 2^53` yields
+    // `df_hi = 2^54 + 2 > CII_MAX_CHI2_DF` (`ub = .`), matching live StataNow/SE 19.5.
+    let ub = if events >= 9_007_199_254_740_992.0 {
+        None
+    } else {
+        cii_inv_chi2_upper(2.0 * (events + 1.0), 0.5 * alpha).map(|c| 0.5 * c / exposure)
+    };
+    [lb, ub]
+}
+
 fn run_cii_means(
     session: &mut StataSession,
     args: &[&str],
@@ -8836,18 +8916,7 @@ fn run_cii_means(
         };
         let mean = events / exp_v;
         let se = events.sqrt() / exp_v;
-        let lb = if events == 0.0 {
-            Some(0.0)
-        } else {
-            cii_inv_chi2_lower(2.0 * events, 0.5 * alpha).map(|c| 0.5 * c / exp_v)
-        };
-        // Guard `events + 1` against `2^53 + 1 == 2^53` f64 absorption so `events = 2^53` yields
-        // `df_hi = 2^54 + 2 > CII_MAX_CHI2_DF` (`ub = .`), matching live StataNow/SE 19.5.
-        let ub = if events >= 9_007_199_254_740_992.0 {
-            None
-        } else {
-            cii_inv_chi2_upper(2.0 * (events + 1.0), 0.5 * alpha).map(|c| 0.5 * c / exp_v)
-        };
+        let [lb, ub] = poisson_limits(events, exp_v, alpha);
 
         let r = session.r_returns_mut();
         r.clear();
@@ -8878,8 +8947,8 @@ fn run_cii_means(
             "cii means requires 3 arguments (#obs #mean #sd)",
         ));
     }
-    // Under Stata >= 14, check `n < 1` (`r(198)`) before the integer check (`r(7)`); under
-    // legacy `version < 14`, check integer (`r(7)`) before `n < 1`.
+    // From version 14.1 on, check `n < 1` (`r(198)`) before the integer check (`r(7)`); under
+    // the older syntax, check integer (`r(7)`) before `n < 1`.
     let n = if legacy {
         let v = parse_cii_int(session, args[0], true, false)?;
         if v < 1.0 {
@@ -9161,7 +9230,8 @@ fn run_cii_variances(
     Ok(())
 }
 
-/// `[R] ci` immediate form: `cii means|proportions|variances ...` (plus Stata < 14 legacy syntax).
+/// `[R] ci` immediate form: `cii means|proportions|variances ...`, and below version 14.1 the older
+/// syntax.
 #[allow(clippy::too_many_lines)]
 fn exec_cii(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
     // Stata's `cii` clears `r()` before validation so failed invocations leave empty `r()`.
@@ -9171,11 +9241,10 @@ fn exec_cii(session: &mut StataSession, rest: &str) -> Result<(), SessionError> 
     if toks.is_empty() {
         return Err(SessionError::runtime(198, "cii requires a subcommand"));
     }
-    let major_ver: f64 = session.version().trim().parse().unwrap_or(19.5);
     let mut level = crate::runtime::ado_spine::confidence_level(session);
     let mut seen_level = false;
 
-    if major_ver < 14.0 {
+    if has_old_ci_syntax(session) {
         let mut poisson = false;
         let mut binomial = false;
         let mut prop_method: Option<CiiPropMethod> = None;
@@ -9239,6 +9308,8 @@ fn exec_cii(session: &mut StataSession, rest: &str) -> Result<(), SessionError> 
                 ));
             }
         }
+        // `means` and the other words of the new syntax are unknown names, `r(111)`.
+        parse_cii_f64(session, toks[0], true, false, false)?;
         if poisson {
             if prop_method.is_some() {
                 return Err(SessionError::runtime(
@@ -9310,7 +9381,10 @@ fn exec_cii(session: &mut StataSession, rest: &str) -> Result<(), SessionError> 
                 "options normal and poisson may not be combined",
             ));
         }
-        return run_cii_means(session, &toks[1..], poisson, level, true, false);
+        run_cii_means(session, &toks[1..], poisson, level, true, false)?;
+        let citype = if poisson { "poisson" } else { "normal" };
+        session.r_returns_mut().set_macro("citype", citype);
+        return Ok(());
     }
 
     if sub.len() >= 4 && "proportions".starts_with(sub) {
@@ -9355,15 +9429,17 @@ fn exec_cii(session: &mut StataSession, rest: &str) -> Result<(), SessionError> 
                 }
             }
         }
-        return run_cii_proportions(
-            session,
-            &toks[1..],
-            method.unwrap_or(CiiPropMethod::Exact),
-            level,
-            true,
-            true,
-            false,
-        );
+        let method = method.unwrap_or(CiiPropMethod::Exact);
+        run_cii_proportions(session, &toks[1..], method, level, true, true, false)?;
+        let citype = match method {
+            CiiPropMethod::Exact => "exact",
+            CiiPropMethod::Wald => "wald",
+            CiiPropMethod::Wilson => "wilson",
+            CiiPropMethod::Agresti => "agresti",
+            CiiPropMethod::Jeffreys => "jeffreys",
+        };
+        session.r_returns_mut().set_macro("citype", citype);
+        return Ok(());
     }
 
     if sub.len() >= 3 && "variances".starts_with(sub) {
@@ -9391,7 +9467,9 @@ fn exec_cii(session: &mut StataSession, rest: &str) -> Result<(), SessionError> 
                 ));
             }
         }
-        return run_cii_variances(session, &toks[1..], want_sd, level);
+        run_cii_variances(session, &toks[1..], want_sd, level)?;
+        session.r_returns_mut().set_macro("citype", "normal");
+        return Ok(());
     }
 
     Err(SessionError::runtime(
@@ -9573,5 +9651,274 @@ mod odds_tails {
             }
         }
         assert!(left_out > 100 && zero > 0, "{left_out} {zero}");
+    }
+}
+
+#[cfg(test)]
+mod noncentral_t_tests {
+    use super::{inv_central_t, ln_gamma_lanczos, reg_inc_beta, t_test_power};
+
+    /// The numbers are those of Stata 19.5. The first two kinds of designs are those of sums that ended too early: far above
+    /// their largest term, and at a term of zero between others.
+    #[test]
+    fn powers_are_those_of_stata() {
+        let one_mean = |n: f64, delta: f64, alpha: f64, onesided: bool| {
+            t_test_power(n - 1.0, delta * n.sqrt(), alpha, onesided, false)
+        };
+        for (n, delta, alpha, onesided, wanted) in [
+            (125.0, 0.4, 0.38, true, 0.999_984_487_593_701),
+            (137.0, 0.4, 0.38, true, 0.999_993_944_867_694),
+            (138.0, 0.4, 0.38, true, 0.999_994_401_194_176),
+            (2.0, 85.0, 0.005, false, 0.654_882_941_713_31),
+        ] {
+            let power = one_mean(n, delta, alpha, onesided);
+            assert!((power - wanted).abs() < 1e-11, "{n} {delta}: {power}");
+        }
+        let two_means = |n: f64, delta: f64| {
+            t_test_power(2.0 * n - 2.0, delta / (2.0 / n).sqrt(), 0.05, false, false)
+        };
+        let power = two_means(6.0, 1.279_397_349_422_684_5);
+        assert!((power - 0.516_698_545_502).abs() < 1e-11, "{power}");
+    }
+
+    /// The power grows with the sample, also where the sum starts far above its largest term.
+    #[test]
+    fn the_power_of_a_larger_sample_is_larger() {
+        for (delta, alpha, most) in [(0.4, 0.38, 160), (0.4, 0.49, 120), (0.9, 0.2, 45)] {
+            let mut before = 0.0;
+            for n in 2..most {
+                let n = f64::from(n);
+                let power = t_test_power(n - 1.0, delta * n.sqrt(), alpha, true, false);
+                assert!(power > before, "{delta} {alpha} {n}: {before} {power}");
+                before = power;
+            }
+        }
+    }
+
+    /// Where the terms of the series change their sign, one of them may be zero, which must not end it.
+    #[test]
+    fn a_zero_between_other_terms_does_not_end_the_series() {
+        let mut crossings = 0;
+        for df in [10.0, 20.0, 50.0, 98.0] {
+            for k in [1.0, 2.0, 3.0, 7.0] {
+                let at = inv_central_t(0.975, df);
+                let x = at * at / (at * at + df);
+                let share = reg_inc_beta(k + 0.5, 0.5 * df, x) / reg_inc_beta(k + 1.0, 0.5 * df, x);
+                let root = (ln_gamma_lanczos(k + 1.5) - ln_gamma_lanczos(k + 1.0)).exp() * share;
+                let zero = 2_f64.sqrt() * root;
+                crossings += usize::from(0.5 * zero * zero >= k + 1.0);
+                let power = |ncp: f64| t_test_power(df, ncp, 0.05, false, false);
+                let (below, above) = (power(zero * (1.0 - 1e-6)), power(zero * (1.0 + 1e-6)));
+                for step in -8..=8 {
+                    let ncp = zero * (1.0 + f64::from(step) * 1e-14);
+                    let p = power(ncp);
+                    assert!(
+                        below < p && p < above,
+                        "{df} {k} {step}: {below} {p} {above}"
+                    );
+                }
+            }
+        }
+        assert!(crossings >= 8, "{crossings}");
+    }
+}
+
+#[cfg(test)]
+mod sizes_of_mean_tests {
+    use super::{halve, inv_std_normal, solve_continuous_sample_size, t_test_power};
+    use std::cell::Cell;
+
+    fn random(mut state: u64) -> impl FnMut() -> f64 {
+        move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 11) as f64 / (1_u64 << 53) as f64
+        }
+    }
+
+    /// Every halving, also those that change nothing.
+    fn halve_to_the_end(
+        mut lo: f64,
+        mut hi: f64,
+        steps: usize,
+        is_below: impl Fn(f64) -> bool,
+    ) -> f64 {
+        for _ in 0..steps {
+            let mid = 0.5 * (lo + hi);
+            if is_below(mid) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        0.5 * (lo + hi)
+    }
+
+    #[test]
+    fn halving_may_end_when_no_number_is_left_between() {
+        let mut draw = random(88_172_645_463_325_252);
+        let mut ended_early = 0;
+        for case in 0..2_000 {
+            let hi = 10_f64.powf(8.0 * draw() - 2.0);
+            let (lo, at) = (
+                if case % 2 == 0 { 0.0 } else { 0.3 * hi },
+                1.1 * hi * draw(),
+            );
+            let looks = Cell::new(0);
+            let is_below = |x: f64| {
+                looks.set(looks.get() + 1);
+                x < at
+            };
+            let found = halve(lo, hi, 90, is_below);
+            ended_early += usize::from(looks.get() < 60);
+            let judge = halve_to_the_end(lo, hi, 90, |x| x < at);
+            assert_eq!(found.to_bits(), judge.to_bits(), "{lo} {hi} {at}");
+            let other_way = halve_to_the_end(lo, hi, 90, |x| x >= at);
+            assert_eq!(
+                halve(lo, hi, 90, |x| x >= at).to_bits(),
+                other_way.to_bits()
+            );
+        }
+        assert!(ended_early > 1_500, "{ended_early}");
+    }
+
+    #[test]
+    fn whole_sizes_are_those_of_the_full_search() {
+        let mut draw = random(2_463_534_242);
+        let (mut found, mut looks) = (0, 0);
+        for case in 0..90 {
+            let (is_one_sample, onesided) = (case % 3 == 0, case % 4 == 0);
+            let alpha = [0.05, 0.01, 0.1, 1e-5][(4.0 * draw()) as usize];
+            let target = 0.3 + 0.69 * draw();
+            let ratio = if is_one_sample {
+                0.0
+            } else {
+                [1.0, 2.0, 0.3, 1.7][(4.0 * draw()) as usize]
+            };
+            let delta = 10_f64.powf(1.8 * draw() - 1.6);
+            let z = inv_std_normal(1.0 - if onesided { alpha } else { 0.5 * alpha })
+                + inv_std_normal(target);
+            let (min_n, guess) = if is_one_sample {
+                (1.000_001, (z / delta).powi(2).max(2.0))
+            } else {
+                let least = 2.0 / (1.0 + ratio) + 1e-6;
+                (
+                    least,
+                    ((z / delta).powi(2) * (1.0 + 1.0 / ratio)).max(least),
+                )
+            };
+            let shape = |n: f64| {
+                if is_one_sample {
+                    (n - 1.0, delta * n.sqrt())
+                } else {
+                    (
+                        n + n * ratio - 2.0,
+                        delta / (1.0 / n + 1.0 / (n * ratio)).sqrt(),
+                    )
+                }
+            };
+            let calls = Cell::new(0);
+            let power = |n: f64| {
+                calls.set(calls.get() + 1);
+                let (df, ncp) = shape(n);
+                t_test_power(df, ncp, alpha, onesided, false)
+            };
+            let whole = super::whole_sample_size(min_n, guess, target, shape, power);
+            let Some(whole) = whole else { continue };
+            found += 1;
+            looks += calls.get();
+            let judge = solve_continuous_sample_size(min_n, guess, target, power);
+            assert_eq!(
+                whole,
+                judge.ceil(),
+                "{judge}: {alpha} {target} {ratio} {delta} {onesided}"
+            );
+        }
+        assert!(found > 60, "{found}");
+        assert!(looks < 4 * found, "{looks} powers for {found} answers");
+    }
+
+    /// At such a size a term of the noncentral t distribution is zero.
+    #[test]
+    fn sizes_at_such_a_zero_are_those_of_the_full_search() {
+        let (delta, target) = (1.279_397_349_422_684_5, 0.516_681_560_297_863);
+        let shape = |n: f64| (2.0 * n - 2.0, delta / (2.0 / n).sqrt());
+        let power = |n: f64| {
+            let (df, ncp) = shape(n);
+            t_test_power(df, ncp, 0.05, false, false)
+        };
+        assert!(power(6.0) > target);
+        let found = super::whole_sample_size(1.000_001, 5.0, target, shape, power);
+        assert_eq!(found, Some(6.0));
+        let judge = solve_continuous_sample_size(1.000_001, 5.0, target, power);
+        assert_eq!(judge.ceil(), 6.0);
+    }
+
+    /// The sizes are those of Stata 19.5: usual designs, and some where a sum that starts far above its largest term
+    /// ends too early.
+    #[test]
+    fn sizes_are_those_of_stata() {
+        for (delta, alpha, onesided, target, is_one_sample, size) in [
+            (0.5, 0.05, false, 0.8, true, 34.0),
+            (0.5, 0.05, false, 0.8, false, 64.0),
+            (0.21, 0.5, false, 0.984_393_134_856, true, 181.0),
+            (0.4, 0.38, true, 0.999_995, true, 140.0),
+            (0.6, 0.3, true, 0.999_999_1, false, 157.0),
+            (0.9, 0.2, true, 0.999_999_985, true, 51.0),
+        ] {
+            let shape = |n: f64| {
+                if is_one_sample {
+                    (n - 1.0, delta * n.sqrt())
+                } else {
+                    (2.0 * n - 2.0, delta / (2.0 / n).sqrt())
+                }
+            };
+            let power = |n: f64| {
+                let (df, ncp) = shape(n);
+                t_test_power(df, ncp, alpha, onesided, false)
+            };
+            let level = if onesided { alpha } else { 0.5 * alpha };
+            let z = inv_std_normal(1.0 - level) + inv_std_normal(target);
+            let guess = (z / delta).powi(2) * if is_one_sample { 1.0 } else { 2.0 };
+            let judge = solve_continuous_sample_size(1.000_001, guess, target, power);
+            assert_eq!(judge.ceil(), size, "{delta} {alpha}: {judge}");
+            if let Some(found) = super::whole_sample_size(1.000_001, guess, target, shape, power) {
+                assert_eq!(found, size, "{delta} {alpha}");
+            }
+        }
+    }
+
+    /// With nearly no degrees of freedom no critical value is large enough, and nothing exceeds it.
+    #[test]
+    fn a_test_without_degrees_of_freedom_has_no_power() {
+        for (alpha, onesided) in [(0.05, false), (0.7, false), (0.05, true), (0.49, true)] {
+            for ncp in [0.3, 3.0, 30.0] {
+                let power = t_test_power(1e-6, ncp, alpha, onesided, false);
+                assert_eq!(power, 0.0, "{alpha} {onesided} {ncp}");
+            }
+        }
+    }
+
+    /// Where a whole number has the target power itself, or nearly so, the full search decides.
+    #[test]
+    fn close_calls_are_left_to_the_full_search() {
+        let shape = |n: f64| (2.0 * n - 2.0, 0.5 / (2.0 / n).sqrt());
+        let power = |n: f64| {
+            let (df, ncp) = shape(n);
+            t_test_power(df, ncp, 0.05, false, false)
+        };
+        for n in [20.0, 64.0, 65.0, 120.0] {
+            for shift in [0.0, 1e-15, -1e-12, 1e-9] {
+                let target = power(n) + shift;
+                let size = super::whole_sample_size(1.000_001, n - 1.0, target, shape, power);
+                assert_eq!(size, None, "{n} {shift}");
+            }
+            for (shift, size) in [(-1e-6, n), (1e-6, n + 1.0)] {
+                let target = power(n) + shift;
+                let found = super::whole_sample_size(1.000_001, n - 1.0, target, shape, power);
+                assert_eq!(found, Some(size), "{n} {shift}");
+            }
+        }
     }
 }

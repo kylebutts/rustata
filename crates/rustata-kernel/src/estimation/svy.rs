@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use crate::commands::stats::resolve_varlist_as_listed;
 use crate::commands::{
-    eval_row_mask, extract_if_in, parse_options, resolve_varlist, split_options,
+    ParsedOption, eval_row_mask, extract_if_in, parse_options, resolve_varlist, split_options,
 };
 use crate::dataset::{StataNum, StataValue, StataVariable};
 use crate::estimation::coefficient_table::{Style, fit_lines};
@@ -19,7 +19,8 @@ use crate::estimation::factor::{
     ExpandedDesignMatrix, FittedDesignSpec, expand_design_matrix, expand_design_matrix_of_regress,
     expand_plain_wildcards, parse_factor_varlist,
 };
-use crate::estimation::mean::OverCells;
+use crate::estimation::mean::ratio::{Ratios, Totals, check_once, mend};
+use crate::estimation::mean::{OverCells, Summary, with_equations};
 use crate::estimation::ordered_sums::{
     add_products, add_shares, column_products, row_products, rows_at_once,
 };
@@ -224,6 +225,17 @@ pub fn exec_svyset(session: &mut StataSession, rest: &str) -> Result<(), Session
         return Ok(());
     }
 
+    // Simple random sampling: no units, weights or strata.
+    let is_srs = |opt: &ParsedOption| opt.raw_name == "srs" && opt.arg.is_none();
+    let has_units =
+        |opt: &ParsedOption| opt_is(&opt.raw_name, "psu", 3) || opt_is(&opt.raw_name, "strata", 3);
+    let is_clear = |opt: &ParsedOption| opt_is(&opt.raw_name, "clear", 5) && opt.arg.is_none();
+    let srs = options.iter().filter(|opt| is_srs(opt)).count() == 1
+        && options.iter().filter(|opt| is_clear(opt)).count() < 2
+        && main_raw.trim().is_empty()
+        && !options.iter().any(has_units);
+    let mut options = options;
+    options.retain(|opt| !srs || !(is_srs(opt) || is_clear(opt)));
     // Multi-stage survey designs (`||`) are not yet implemented; fail closed instead of
     // silently discarding stage 2+ sampling units and FPC corrections.
     if rest.contains("||") {
@@ -1525,7 +1537,10 @@ fn populate_common_svy_meta(
     macros.insert("vcetype".to_string(), "Linearized".to_string());
     macros.insert("singleunit".to_string(), design.singleunit.clone());
     macros.insert("properties".to_string(), "b V".to_string());
-    if matches!(cmd_name, "mean" | "proportion" | "tabulate" | "total") {
+    if matches!(
+        cmd_name,
+        "mean" | "proportion" | "ratio" | "tabulate" | "total"
+    ) {
         macros.insert("predict".to_string(), "_no_predict".to_string());
     }
     if svy.has_subpop {
@@ -1596,12 +1611,27 @@ pub fn exec_svy(
     if prefix.eform && opt_is(&lower, "mlogit", 4) {
         return Err(SessionError::runtime(198, "option eform not allowed"));
     }
-    if matches!(&*lower, "mean" | "total") {
+    let summary = match &*lower {
+        "mean" => Some(Summary::Mean),
+        "total" => Some(Summary::Total),
+        "ratio" => Some(Summary::Ratio),
+        _ => None,
+    };
+    if let Some(summary) = summary {
         // A `svy:` that ends its word comes without the blank after it.
         let blank = if prefix_tail.is_empty() { " " } else { "" };
         let line = format!("svy {prefix_tail}:{blank}{cmd_rest}");
         let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
-        exec_svy_mean_total(session, &design, &prefix, cmd_args, &line, lower == "total")
+        if summary == Summary::Ratio {
+            let own = [prefix_tail, cmd_args]
+                .map(|text| split_options(text).1)
+                .join(" ");
+            check_once(&own)?;
+            session.typed_fit = format!("ratio, {own}");
+        }
+        let result = exec_svy_mean_total(session, &design, &prefix, cmd_args, &line, summary);
+        session.typed_fit.clear();
+        result
     } else if opt_is(&lower, "proportion", 4) {
         exec_svy_proportion(session, &design, &prefix, cmd_args)
     } else if opt_is(&lower, "tabulate", 2) {
@@ -1709,19 +1739,28 @@ fn srs_matrices(
         &moments
     };
     let mut out = BTreeMap::new();
+    let number = |x: f64| match x.is_nan() {
+        true => MatrixCell::Missing(crate::session::StataMissing::Dot),
+        false => MatrixCell::Finite(x),
+    };
     let mut post = |name: &str, rows: &[(String, String)], values: Vec<f64>| {
         let matrix = StataMatrix {
             rows: rows.len(),
             cols: p,
             row_stripes: rows.to_vec(),
             col_stripes: stripes.to_vec(),
-            values: values.into_iter().map(MatrixCell::Finite).collect(),
+            values: values.into_iter().map(number).collect(),
             notes: Default::default(),
         };
         out.insert(name.to_string(), matrix);
     };
-    let scaled = |moments: &[f64], factor: &dyn Fn(usize) -> f64| -> Vec<f64> {
-        let cell = |(at, m): (usize, &f64)| m * factor(at / p % group_w.len());
+    let scaled = |moments: &[f64], has_fpc: bool, factor: &dyn Fn(usize) -> f64| -> Vec<f64> {
+        // Moments beside a ratio that does not exist are no numbers, but zero with an `fpc()`.
+        let is_zero = |j: usize| has_fpc || factor(j % group_w.len()) == 0.0;
+        let cell = |(at, m): (usize, &f64)| match m.is_nan() && is_zero((at / p).max(at % p)) {
+            true => 0.0,
+            false => m * factor(at / p % group_w.len()),
+        };
         moments.iter().enumerate().map(cell).collect()
     };
     let share = |w: f64, n: f64| if n > 1.0 { w / (n - 1.0) } else { 0.0 };
@@ -1729,21 +1768,23 @@ fn srs_matrices(
     let own = |g: usize| share(group_w[g], counts[g]);
     if svy.fpcs.is_some() {
         let left = 1.0 - svy.rows.len() as f64 / svy.n_pop;
-        post("V_srs", stripes, scaled(around_all, &|_| whole * left));
-        post("V_srswr", stripes, scaled(around_all, &|_| whole));
+        let values = scaled(around_all, true, &|_| whole * left);
+        post("V_srs", stripes, values);
+        post("V_srswr", stripes, scaled(around_all, false, &|_| whole));
         if by_group {
             let left = |g: usize| 1.0 - counts[g] / group_w[g].max(f64::MIN_POSITIVE);
-            post("V_srssub", stripes, scaled(&moments, &|g| own(g) * left(g)));
-            post("V_srssubwr", stripes, scaled(&moments, &own));
+            let values = scaled(&moments, true, &|g| own(g) * left(g));
+            post("V_srssub", stripes, values);
+            post("V_srssubwr", stripes, scaled(&moments, false, &own));
         }
     } else {
-        post("V_srs", stripes, scaled(around_all, &|_| whole));
+        post("V_srs", stripes, scaled(around_all, false, &|_| whole));
         if by_group {
-            post("V_srssub", stripes, scaled(&moments, &own));
+            post("V_srssub", stripes, scaled(&moments, false, &own));
         }
     }
     let row = match stripes {
-        [(_, name)] if !name.contains('@') => name.clone(),
+        [(equation, name)] if equation.is_empty() && !name.contains('@') => name.clone(),
         _ => "r1".to_string(),
     };
     let row = [(String::new(), row)];
@@ -1812,12 +1853,15 @@ fn exec_svy_mean_total(
     prefix: &SvyPrefixOpts,
     rest: &str,
     line: &str,
-    is_total: bool,
+    summary: Summary,
 ) -> Result<(), SessionError> {
+    let (is_total, is_ratio) = (summary == Summary::Total, summary == Summary::Ratio);
+    let (cmd_name, depvar) = summary.names();
     let (main_raw, opts_raw) = split_options(rest);
     let mut level = prefix.level.unwrap_or(DEFAULT_CONFIDENCE_LEVEL);
     let mut over_vars: Vec<String> = Vec::new();
     let mut over_option = String::new();
+    let mut over_nolabel = false;
     let mut display = DisplayOptions {
         noheader: prefix.noheader,
         notable: prefix.notable,
@@ -1831,12 +1875,22 @@ fn exec_svy_mean_total(
             display.set(d);
             continue;
         }
+        if is_ratio && opt.arg.is_none() && opt_is(&lower, "nolegend", 4) {
+            continue;
+        }
         if lower == "over" {
             let raw = opt
                 .arg
                 .as_deref()
                 .ok_or_else(|| SessionError::syntax("over() requires a varlist"))?;
-            let (ov_main, _) = split_options(raw);
+            let (ov_main, ov_options) = split_options(raw);
+            for own in parse_options(ov_options)?.iter().filter(|_| is_ratio) {
+                if own.arg.is_some() || !opt_is(&own.name, "nolabel", 5) {
+                    let message = format!("option {} not allowed in over()", own.name);
+                    return Err(SessionError::syntax(message));
+                }
+                over_nolabel = true;
+            }
             over_vars.extend(resolve_varlist(session.dataset(), ov_main.trim(), false)?);
             let words: Vec<&str> = raw.split_whitespace().collect();
             over_option = format!(" over({})", words.join(" "));
@@ -1846,11 +1900,34 @@ fn exec_svy_mean_total(
             return Err(SessionError::option_not_allowed(&opt.name));
         }
     }
+    if is_ratio && main_raw.trim().is_empty() {
+        let last = session.active_estimation().cloned();
+        let last = last.filter(|fit| {
+            let prefix = fit.macros.get("prefix");
+            fit.cmd == cmd_name && prefix.is_some_and(|prefix| prefix == "svy")
+        });
+        let last = last.ok_or_else(|| SessionError::runtime(301, "last estimates not found"))?;
+        let has_subpop = prefix.subpop_var.is_some() || prefix.subpop_if.is_some();
+        if has_subpop || prefix.dof.is_some() || !over_option.is_empty() {
+            return Err(SessionError::syntax("options of an estimation not allowed"));
+        }
+        return last.replay_display_as(session, cmd_name, level, display);
+    }
     let (varlist_raw, if_expr, in_range) = extract_if_in(main_raw)?;
-    let vars = resolve_varlist_as_listed(session.dataset(), varlist_raw.trim(), false)?;
+    if is_ratio && varlist_raw.contains('[') {
+        return Err(SessionError::runtime(101, "weights not allowed"));
+    }
+    let ratios = is_ratio.then(|| Ratios::parse(session.dataset(), &varlist_raw));
+    let ratios = ratios.transpose()?;
+    let vars = match &ratios {
+        Some(ratios) => ratios.variables.clone(),
+        None => resolve_varlist_as_listed(session.dataset(), varlist_raw.trim(), false)?,
+    };
     if vars.is_empty() {
         return Err(SessionError::syntax("varlist required"));
     }
+    // What the estimates are called.
+    let estimates = ratios.as_ref().map_or(&vars, |ratios| &ratios.names);
     for ov in &over_vars {
         if session
             .dataset()
@@ -1896,7 +1973,7 @@ fn exec_svy_mean_total(
         keys.push(&key);
     }
     let (found, codes) = keys.finish();
-    let (over_groups, places) = OverCells::new(session, &over_vars, found, vars.len())?;
+    let (over_groups, places) = OverCells::new(session, &over_vars, found, estimates.len())?;
     let mut codes = codes.into_iter().map(|code| places[code]);
     let group = |sub: &bool| sub.then(|| codes.next()).flatten();
     let all_groups: Vec<Option<usize>> = in_subpop.iter().map(group).collect();
@@ -1922,10 +1999,17 @@ fn exec_svy_mean_total(
         rows.filter_map(|(i, group)| Some((i, (*group)?)))
     };
 
-    let p = vars.len() * n_over;
-    let mut sums = vec![0.0; p];
-    let mut group_w = vec![0.0; p];
-    let stripes = over_groups.stripes(&vars);
+    let n_vars = estimates.len();
+    let p = n_vars * n_over;
+    let mut sums = vec![0.0; vars.len() * n_over];
+    let mut group_w = vec![0.0; vars.len() * n_over];
+    let is_old = is_ratio && crate::estimation::mean::caller_version_major(session) < 16.0;
+    let old_groups = (is_old && !over_vars.is_empty())
+        .then(|| over_groups.old_names(session.dataset(), over_nolabel, true));
+    let stripes = match &old_groups {
+        Some((tokens, _)) => with_equations(estimates, tokens),
+        None => over_groups.stripes(estimates),
+    };
 
     let columns: Vec<&StataVariable> = vars
         .iter()
@@ -1944,12 +2028,27 @@ fn exec_svy_mean_total(
             }
         }
     }
+    let ratio_totals = is_ratio.then(|| Totals::new(&sums, n_over));
     let mean_of = |(sum, den): (&f64, &f64)| if *den > 0.0 { sum / den } else { 0.0 };
-    let means: Vec<f64> = sums.iter().zip(&group_w).map(mean_of).collect();
+    // What is subtracted from the values, and what the scores are divided by.
+    let (means, scales) = match &ratio_totals {
+        Some(totals) => (vec![0.0; p], totals.scales()),
+        None => (
+            sums.iter().zip(&group_w).map(mean_of).collect(),
+            group_w.clone(),
+        ),
+    };
+    // The residuals of ratios take the place of the numerators.
+    let value_of = |vi: usize, group: usize, i: usize| match &ratio_totals {
+        Some(totals) => {
+            let (y, x) = (value(columns[2 * vi], i)?, value(columns[2 * vi + 1], i)?);
+            Some(totals.residual(vi * n_over + group, y, x))
+        }
+        None => value(columns[vi], i),
+    };
 
     // The sums of the scores in each cell, that is in each group that a unit has: a score is zero
     // for all other groups.
-    let n_vars = vars.len();
     let cells = SvyCells::new(&svy.units, &row_groups, n_over);
     let mut totals = vec![0.0; cells.groups.len() * n_vars];
     let mut counts = vec![0.0; n_over];
@@ -1959,13 +2058,11 @@ fn exec_svy_mean_total(
         let cell = cells.of_row[i];
         let w = svy.weights[i];
         let cell_sums = totals[cell * n_vars..].iter_mut();
-        for (vi, ((score, sum), column)) in
-            score.iter_mut().zip(cell_sums).zip(&columns).enumerate()
-        {
+        for (vi, (score, sum)) in score.iter_mut().zip(cell_sums).enumerate() {
             let slot = vi * n_over + group;
-            let y = value(column, i);
+            let y = value_of(vi, group, i);
             *score = match y {
-                Some(y) if group_w[slot] > 0.0 => w * (y - means[slot]) / group_w[slot],
+                Some(y) if group_w[slot] > 0.0 => w * (y - means[slot]) / scales[slot],
                 _ => 0.0,
             };
             *sum += match y {
@@ -1982,20 +2079,22 @@ fn exec_svy_mean_total(
         }
     }
 
-    let v = linearized_vce(&svy, p, true, |unit, z| {
+    let (mut v, has_variance) = linearized_vce(&svy, p, true, |unit, z| {
         for cell in cells.starts[unit]..cells.starts[unit + 1] {
             let slots = z[cells.groups[cell]..].iter_mut().step_by(n_over);
             for (z, total) in slots.zip(&totals[cell * n_vars..]) {
                 *z += total;
             }
         }
-    })
-    .0;
-    let (cmd_name, depvar) = if is_total {
-        ("total", "Total")
-    } else {
-        ("mean", "Mean")
-    };
+    });
+    let varies: Vec<bool> = group_w[..n_over].iter().map(|w| *w > 0.0).collect();
+    let without_ratio = ratio_totals.as_ref().map_or_else(Vec::new, |totals| {
+        let without = totals.without_ratio(&group_w[..n_over]);
+        if has_variance {
+            mend(&mut v, &without, &over_groups.has_rows, &varies, false);
+        }
+        without
+    });
     let mut scalars = BTreeMap::new();
     let mut macros = BTreeMap::new();
     populate_common_svy_meta(&mut scalars, &mut macros, design, prefix, &svy, cmd_name);
@@ -2007,15 +2106,44 @@ fn exec_svy_mean_total(
     ] {
         scalars.insert(name.to_string(), StataScalar::Float(x as f64));
     }
+    if is_ratio {
+        if v.iter().any(|x| x.is_nan()) {
+            scalars.insert("rank".to_string(), StataScalar::Float(p as f64));
+        }
+        scalars.insert("k_eform".to_string(), StataScalar::Float(0.0));
+        let nolabel = if over_nolabel { "nolabel" } else { "" };
+        macros.insert("over_nolabel".to_string(), nolabel.to_string());
+        macros.retain(|_, text| !text.is_empty());
+    }
+    if is_old {
+        scalars.remove("version");
+    }
     let varlist = vars.join(" ");
-    let [found, all] = over_groups.namelists();
+    let listing = ratios.as_ref().map(Ratios::listing);
+    let listing = listing.as_ref().unwrap_or(&varlist);
+    let command = format!("{cmd_name} {listing},{over_option}");
+    let [mut found, mut all] = over_groups.namelists();
+    if let Some((tokens, labels)) = old_groups {
+        let equations = estimates.iter().collect::<std::collections::BTreeSet<_>>();
+        scalars.insert(
+            "k_eq".to_string(),
+            StataScalar::Float(equations.len() as f64),
+        );
+        (found, all) = (tokens.join(" "), String::new());
+        macros.insert("over_labels".to_string(), labels);
+    }
     let mut dimensions = over_vars.clone();
     if vars.len() > 1 {
         dimensions.push("_term".to_string());
     }
+    if is_ratio {
+        dimensions.clear();
+    }
+    let namelist = ratios.as_ref().map(|ratios| ratios.names.join(" "));
     for (name, text) in [
         ("title", format!("Survey: {depvar} estimation")),
-        ("command", format!("{cmd_name} {varlist},{over_option}")),
+        ("command", command),
+        ("namelist", namelist.unwrap_or_default()),
         ("cmdline", line.to_string()),
         ("varlist", varlist),
         ("depvar", depvar.to_string()),
@@ -2039,6 +2167,15 @@ fn exec_svy_mean_total(
             moments[(a * n_over + group) * p + b * n_over + group] = *x;
             moments[(b * n_over + group) * p + a * n_over + group] = *x;
         }
+    }
+    if is_ratio {
+        mend(
+            &mut moments,
+            &without_ratio,
+            &over_groups.has_rows,
+            &varies,
+            false,
+        );
     }
     let mut extra_matrices = srs_matrices(
         &svy,
@@ -2082,8 +2219,26 @@ fn exec_svy_mean_total(
         post_row("_N_overpsu", Some(&stripes), repeated(&units));
         post_row("_N_overstrata", Some(&stripes), repeated(&strata));
     }
-    let b_out = if is_total { sums } else { means };
-    post_row("error", None, over_groups.errors(&group_w, &b_out, &v));
+    let (b_out, errors) = match &ratio_totals {
+        Some(totals) => {
+            let b = totals.ratios();
+            let errors = over_groups.ratio_errors(&group_w, &b, &v, &without_ratio, is_old);
+            (b, errors)
+        }
+        None => {
+            let b = if is_total { sums } else { means };
+            let errors = over_groups.errors(&group_w, &b, &v);
+            (b, errors)
+        }
+    };
+    post_row("error", None, errors);
+    if is_ratio && p == 1 {
+        // The counts are called what the only estimate is called.
+        let counts = extra_matrices.values_mut();
+        for counts in counts.filter(|counts| counts.col_stripes == stripes) {
+            counts.row_stripes.clone_from(&stripes);
+        }
+    }
 
     let result = EstimationResult {
         cmd: cmd_name.to_string(),
@@ -2112,6 +2267,9 @@ fn exec_svy_mean_total(
         ml_model: None,
         anova_state: None,
     };
+    if is_ratio {
+        session.write_output_line("(running ratio on estimation sample)");
+    }
     result.publish_with_display(session, level, display)?;
     Ok(())
 }
@@ -2130,7 +2288,7 @@ fn exec_svy_proportion(
         ..DisplayOptions::default()
     };
     let mut percent = false;
-    let mut citype = "logit".to_string();
+    let mut citype = crate::estimation::mean::default_citype(session).to_string();
     for opt in parse_options(opts_raw)? {
         let lower = opt.name.to_ascii_lowercase();
         if let Some(d) = abbreviated_display_option(&lower)
@@ -3586,17 +3744,32 @@ fn exec_svy_tabulate(
     let mut with_se = false;
     let mut percent = false;
 
+    // Each width with its shortest name and its largest number.
+    let widths = [
+        ("stubwidth", 5, f64::MAX),
+        ("cellwidth", 5, 20.0),
+        ("csepwidth", 4, 10.0),
+    ];
+    let mut named: Vec<String> = Vec::new();
     for opt in parse_options(opts_raw)? {
-        let lower = opt.name.to_ascii_lowercase();
+        let mut lower = opt.name.to_ascii_lowercase();
+        let width = (widths.iter()).find(|(name, shortest, _)| opt_is(&lower, name, *shortest));
+        if let Some((name, _, most)) = width {
+            lower = (*name).to_string();
+            let number = opt.arg.as_deref().and_then(|arg| arg.trim().parse().ok());
+            if !number.is_some_and(|width: f64| width.fract() == 0.0 && width <= *most) {
+                return Err(SessionError::syntax(format!("option {name}() invalid")));
+            }
+        }
         let takes_argument = opt_is(&lower, "level", 1)
             || opt_is(&lower, "subpop", 3)
-            || matches!(
-                lower.as_str(),
-                "tab" | "format" | "f" | "stubwidth" | "cellwidth" | "csepwidth"
-            );
-        if opt.arg.is_some() && !takes_argument {
-            return Err(SessionError::option_not_allowed(&opt.name));
+            || width.is_some()
+            || matches!(lower.as_str(), "tab" | "format");
+        let same_case = opt.raw_name == opt.raw_name.to_ascii_lowercase();
+        if opt.arg.is_some() && !takes_argument || !same_case || named.contains(&lower) {
+            return Err(SessionError::option_not_allowed(&opt.raw_name));
         }
+        named.push(lower.clone());
         if opt_is(&lower, "level", 1) {
             level = parse_level_option(opt.arg.as_deref())?;
         } else if opt_is(&lower, "cell", 3) {
@@ -3640,7 +3813,7 @@ fn exec_svy_tabulate(
                 subpop_var = Some(resolved[0].clone());
             }
             subpop_if = if_part;
-        } else if lower == "missing" || lower == "miss" {
+        } else if opt_is(&lower, "missing", 4) {
             include_missing = true;
         } else if matches!(lower.as_str(), "lr" | "wald" | "llwald") {
             return Err(SessionError::not_implemented(format!(
@@ -3651,7 +3824,6 @@ fn exec_svy_tabulate(
             "obs"
                 | "srssubpop"
                 | "format"
-                | "f"
                 | "pearson"
                 | "null"
                 | "noadjust"
@@ -3659,10 +3831,8 @@ fn exec_svy_tabulate(
                 | "nomarginals"
                 | "nototals"
                 | "vertical"
-                | "stubwidth"
-                | "cellwidth"
-                | "csepwidth"
-        ) {
+        ) || width.is_some()
+        {
             // Display / formatting options accepted cleanly.
         } else {
             return Err(SessionError::syntax(format!(
@@ -4080,6 +4250,7 @@ fn exec_svy_tabulate(
                 limits,
                 title,
                 percent: false,
+                legend: false,
             };
             lines.extend(fit_lines(session, &table, &cells, level, style));
             lines.push(format!("Key: {} {unit}", item.name()));

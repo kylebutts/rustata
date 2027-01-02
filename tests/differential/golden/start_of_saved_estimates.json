@@ -1,0 +1,616 @@
+{
+  "schema_version": 1,
+  "case_id": "start_of_saved_estimates",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 31,
+      "variables": [
+        {
+          "name": "what",
+          "storage_type": {
+            "kind": "str",
+            "width": 40
+          },
+          "label": null,
+          "display_format": "%40s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "regress y"
+            },
+            {
+              "kind": "str",
+              "value": "regress y i.many##c.x"
+            },
+            {
+              "kind": "str",
+              "value": "areg y x, absorb(id)"
+            },
+            {
+              "kind": "str",
+              "value": "logit d x z"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x"
+            },
+            {
+              "kind": "str",
+              "value": "mlogit g x"
+            },
+            {
+              "kind": "str",
+              "value": "xtreg y x, fe"
+            },
+            {
+              "kind": "str",
+              "value": "xtreg y x, re"
+            },
+            {
+              "kind": "str",
+              "value": "mixed y x || id:"
+            },
+            {
+              "kind": "str",
+              "value": "ivregress 2sls y (x = w) z"
+            },
+            {
+              "kind": "str",
+              "value": "svy: mean y"
+            },
+            {
+              "kind": "str",
+              "value": "svy: regress y x"
+            },
+            {
+              "kind": "str",
+              "value": "sureg (y x) (y2 x z)"
+            },
+            {
+              "kind": "str",
+              "value": "bootstrap, reps(5) seed(1): regress y x"
+            },
+            {
+              "kind": "str",
+              "value": "qreg y x"
+            },
+            {
+              "kind": "str",
+              "value": "posted"
+            },
+            {
+              "kind": "str",
+              "value": "title and note"
+            },
+            {
+              "kind": "str",
+              "value": "append"
+            },
+            {
+              "kind": "str",
+              "value": "append, new file"
+            },
+            {
+              "kind": "str",
+              "value": "replace"
+            },
+            {
+              "kind": "str",
+              "value": "loaded"
+            },
+            {
+              "kind": "str",
+              "value": "version 9"
+            },
+            {
+              "kind": "str",
+              "value": "version 10"
+            },
+            {
+              "kind": "str",
+              "value": "version 11"
+            },
+            {
+              "kind": "str",
+              "value": "version 12"
+            },
+            {
+              "kind": "str",
+              "value": "version 13"
+            },
+            {
+              "kind": "str",
+              "value": "version 14.2"
+            },
+            {
+              "kind": "str",
+              "value": "version 15.1"
+            },
+            {
+              "kind": "str",
+              "value": "version 16"
+            },
+            {
+              "kind": "str",
+              "value": "version 17"
+            },
+            {
+              "kind": "str",
+              "value": "version 18"
+            }
+          ]
+        },
+        {
+          "name": "rc",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "starts",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "------------------------------------------------- mata (type end to exit) -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n: real scalar starts(string scalar name)\n> {\n>     real scalar h\n>     string scalar start\n>     h = fopen(name, \"r\")\n>     start = fread(h, 9)\n>     fclose(h)\n>     return(start == \"*! Stata(\" | start == \"{\" + char(34) + \"format\" + char(34))\n> }\n\n: end\n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n  2.     local ++k\n  3.     quietly `fit'\n  4.     capture estimates save \"saved_`k'\", replace\n  5.     seefile \"`fit'\" \"saved_`k'.ster\" `=_rc'\n  6. }\n. quietly regress y x\n(note: file saved_more.ster not found)\nfile saved_more.ster saved\nfile saved_more.ster saved\n(note: file saved_new.ster not found)\nfile saved_new.ster saved\nfile saved_more.ster saved\n(note: file saved_again.ster not found)\nfile saved_again.ster saved\n. foreach number in 9 10 11 12 13 14.2 15.1 16 17 18 {\n  2.     local ++k\n  3.     version `number': quietly regress y x\n  4.     version `number': estimates save \"saved_`k'\", replace\n  5.     seefile \"version `number'\" \"saved_`k'.ster\" 0\n  6. }\n(note: file saved_17.ster not found)\nfile saved_17.ster saved\n(note: file saved_18.ster not found)\nfile saved_18.ster saved\n(note: file saved_19.ster not found)\nfile saved_19.ster saved\n(note: file saved_20.ster not found)\nfile saved_20.ster saved\n(note: file saved_21.ster not found)\nfile saved_21.ster saved\n(note: file saved_22.ster not found)\nfile saved_22.ster saved\n(note: file saved_23.ster not found)\nfile saved_23.ster saved\n(note: file saved_24.ster not found)\nfile saved_24.ster saved\n(note: file saved_25.ster not found)\nfile saved_25.ster saved\n(note: file saved_26.ster not found)\nfile saved_26.ster saved\n",
+    "output_files": {},
+    "completed": true
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "case_id": "xt_binary_effects_outermost_points",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {
+      "FITS": {
+        "rows": 4,
+        "cols": 5,
+        "row_stripes": [
+          [
+            "",
+            "r1"
+          ],
+          [
+            "",
+            "r2"
+          ],
+          [
+            "",
+            "r3"
+          ],
+          [
+            "",
+            "r4"
+          ]
+        ],
+        "col_stripes": [
+          [
+            "",
+            "c1"
+          ],
+          [
+            "",
+            "c2"
+          ],
+          [
+            "",
+            "c3"
+          ],
+          [
+            "",
+            "c4"
+          ],
+          [
+            "",
+            "c5"
+          ]
+        ],
+        "values": [
+          {
+            "kind": "missing",
+            "value": "."
+          },
+          {
+            "kind": "missing",
+            "value": "."
+          },
+          {
+            "kind": "missing",
+            "value": "."
+          },
+          {
+            "kind": "missing",
+            "value": "."
+          },
+          {
+            "kind": "missing",
+            "value": "."
+          },
+          {
+            "kind": "finite",
+            "value": -59460.775790667285
+          },
+          {
+            "kind": "finite",
+            "value": 3.0
+          },
+          {
+            "kind": "finite",
+            "value": 0.2263266409421487
+          },
+          {
+            "kind": "finite",
+            "value": -0.19671897536745658
+          },
+          {
+            "kind": "finite",
+            "value": 0.830290807297161
+          },
+          {
+            "kind": "finite",
+            "value": -59407.75881035097
+          },
+          {
+            "kind": "finite",
+            "value": 3.0
+          },
+          {
+            "kind": "finite",
+            "value": 0.20649469190776973
+          },
+          {
+            "kind": "finite",
+            "value": -0.19815394046798937
+          },
+          {
+            "kind": "finite",
+            "value": 0.8898632904164354
+          },
+          {
+            "kind": "finite",
+            "value": -59407.75965714692
+          },
+          {
+            "kind": "finite",
+            "value": 3.0
+          },
+          {
+            "kind": "finite",
+            "value": 0.20651646207590713
+          },
+          {
+            "kind": "finite",
+            "value": -0.19815438057766363
+          },
+          {
+            "kind": "finite",
+            "value": 0.889799841451554
+          }
+        ]
+      }
+    },
+    "sample": null,
+    "dataset": null,
+    "stdout": "convergence not achieved\nconvergence not achieved\nconvergence not achieved\n",
+    "output_files": {},
+    "completed": true
+  }
+}

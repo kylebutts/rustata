@@ -248,7 +248,10 @@ describe("rustata://menu-action handled by the store", () => {
     desk.store.setDocText("display 1\ndisplay 2\n");
     desk.menu(MENU_ACTIONS.runFile);
     await vi.waitFor(() => expect(desk.script.calls("session.eval")).toHaveLength(1));
-    expect(desk.script.calls("session.eval")[0].params).toEqual({ code: "display 1\ndisplay 2" });
+    expect(desk.script.calls("session.eval")[0].params).toEqual({
+      code: "display 1\ndisplay 2",
+      selection: true,
+    });
 
     // A named do-file is saved and run as a file, exactly like the Run file button.
     await vi.waitFor(() => expect(desk.store.getState().running).toBeNull());

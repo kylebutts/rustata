@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "case_id": "commands_after_a_failed_load",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 49,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "estimates store second"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estimates replay"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estimates replay first"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "predict double new"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "regress"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "test x"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "lincom x"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "nlcom _b[x]"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "margins"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estat ic"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estat hettest"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estimates stats"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estimates restore first"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "hausman first"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "lrtest first"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "ereturn display"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "estimates stats first"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "load"
+            },
+            {
+              "kind": "str",
+              "value": "load, predict"
+            },
+            {
+              "kind": "str",
+              "value": "new"
+            },
+            {
+              "kind": "str",
+              "value": "round 1"
+            },
+            {
+              "kind": "str",
+              "value": "round 1, predict"
+            },
+            {
+              "kind": "str",
+              "value": "round 1, fit"
+            },
+            {
+              "kind": "str",
+              "value": "round 1, new"
+            },
+            {
+              "kind": "str",
+              "value": "round 2"
+            },
+            {
+              "kind": "str",
+              "value": "round 2, predict"
+            },
+            {
+              "kind": "str",
+              "value": "round 2, fit"
+            },
+            {
+              "kind": "str",
+              "value": "round 2, new"
+            },
+            {
+              "kind": "str",
+              "value": "round 3"
+            },
+            {
+              "kind": "str",
+              "value": "round 3, predict"
+            },
+            {
+              "kind": "str",
+              "value": "round 3, fit"
+            },
+            {
+              "kind": "str",
+              "value": "round 3, new"
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "0 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60 first 1 b: 1.95179 n: 60 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "0 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60  1 b: 1.95179 n: 0 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60  1 b: 1.95179 n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "60 7.42720"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 4.44773 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "301 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 6.83083 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "(file made_up.txt not found)\n  2.     fitted\n  3.     capture estimates use \"nosuch.ster\"\n  4.     mata: st_rclear()\n  5.     see `\"`then'\"'\n  6.     capture confirm variable new\n  7.     post $all (\"new\") (\"`=_rc'\")\n  8. }\n. made_up\n(15 missing values generated)\n(15 real changes made, 15 to missing)\n(15 missing values generated)\n(15 real changes made, 15 to missing)\n(15 missing values generated)\n(15 real changes made, 15 to missing)\n",
+    "output_files": {},
+    "completed": true
+  }
+}

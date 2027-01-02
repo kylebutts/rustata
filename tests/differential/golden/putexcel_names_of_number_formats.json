@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "case_id": "putexcel_names_of_number_formats",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 0,
+      "variables": [],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "names.xls  0 1\n  A double %10.0gc <45000.25>\n  B double %10.0gc <45000.25>\n  C double %14.2fc <45000.25>\n  D double %14.2fc <45000.25>\n  E double %14.2f <45000.25>\n  F double %10.0g <45000.25>\n  G double %10.0g <45000.25>\n  H double %6.4f <45000.25>\n  I double %10.2e <45000.25>\n  J double %tdnn/dd/CCYY <23084.25>\n  K double %tddd-Mon-YY <23084.25>\n  L double %tddd-Mon <23084.25>\n  M double %tdMon-YY <23084.25>\n  N double %tchh:MM_AM <1.994e+12>\n  O double %tchh:MM:SS_AM <1.994e+12>\n  P double %tchH:MM <1.994e+12>\n  Q double %tcHH:MM:SS <1.994e+12>\n  R double %tcnn/dd/ccYY_hh:MM <1.994e+12>\n  S double %10.0g <45000.25>\n  T double %tcMM:SS <1.994e+12>\n  U double %tcHH:MM:SS <1.994e+12>\n  V double %tcMM:SS <1.994e+12>\n  W double %td <23084.25>\n  X double %td <23084.25>\nnames.xlsx  0 1\n  A double %10.0gc <45000.25>\n  B double %10.0gc <45000.25>\n  C double %14.2fc <45000.25>\n  D double %14.2fc <45000.25>\n  E double %14.2f <45000.25>\n  F double %10.0g <45000.25>\n  G double %10.0g <45000.25>\n  H double %6.4f <45000.25>\n  I double %10.2e <45000.25>\n  J double %tdnn/dd/CCYY <23084.25>\n  K double %tddd-Mon-YY <23084.25>\n  L double %tddd-Mon <23084.25>\n  M double %tdMon-YY <23084.25>\n  N double %tchh:MM_AM <1.994e+12>\n  O double %tchh:MM:SS_AM <1.994e+12>\n  P double %tchH:MM <1.994e+12>\n  Q double %tcHH:MM:SS <1.994e+12>\n  R double %tcnn/dd/ccYY_hh:MM <1.994e+12>\n  S double %10.0g <45000.25>\n  T double %tcMM:SS <1.994e+12>\n  U double %tcHH:MM:SS <1.994e+12>\n  V double %tcMM:SS <1.994e+12>\n  W double %td <23084.25>\n  X double %td <23084.25>\n",
+    "output_files": {},
+    "completed": true
+  }
+}

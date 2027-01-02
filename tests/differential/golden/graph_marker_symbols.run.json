@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "case_id": "graph_marker_symbols",
+  "reference_engine": "stata-se",
+  "run": {
+    "checkpoints": [
+      {
+        "observed_rc": 0,
+        "scalars": {
+          "scalar(c0)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c1)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c10)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1413.52 2849.60,1453.41 2895.66,1453.41 style=fill:#FF0000/>\t<polygon points=2872.63,1423.24 2858.02,1448.55 2887.25,1448.55 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c11)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1413.52 2849.60,1453.41 2895.66,1453.41 style=fill:#FF0000/>\t<polygon points=2872.63,1423.24 2858.02,1448.55 2887.25,1448.55 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c12)": {
+            "kind": "string",
+            "value": "0\t<rect x=2850.90 y=1418.38 width=43.47 height=43.47 style=fill:#FF0000/>\t<rect x=2855.76 y=1423.24 width=33.75 height=33.75 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c13)": {
+            "kind": "string",
+            "value": "0\t<rect x=2850.90 y=1418.38 width=43.47 height=43.47 style=fill:#FF0000/>\t<rect x=2855.76 y=1423.24 width=33.75 height=33.75 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c14)": {
+            "kind": "string",
+            "value": "0\t<rect x=2855.79 y=1423.27 width=33.68 height=33.68 style=fill:#FF0000/>\t<rect x=2860.65 y=1428.13 width=23.96 height=23.96 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c15)": {
+            "kind": "string",
+            "value": "0\t<rect x=2855.79 y=1423.27 width=33.68 height=33.68 style=fill:#FF0000/>\t<rect x=2860.65 y=1428.13 width=23.96 height=23.96 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c16)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c17)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c18)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=11.98 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c19)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=11.98 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c2)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=16.84 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=11.98 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c20)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2848.84,1440.11 2872.63,1416.32 2896.43,1440.11 2872.63,1463.91 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c21)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2848.84,1440.11 2872.63,1416.32 2896.43,1440.11 2872.63,1463.91 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c22)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2855.76,1440.11 2872.63,1423.24 2889.51,1440.11 2872.63,1456.99 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c23)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2855.76,1440.11 2872.63,1423.24 2889.51,1440.11 2872.63,1456.99 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c24)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1417.67 2853.19,1451.33 2892.07,1451.33 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c25)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1417.67 2853.19,1451.33 2892.07,1451.33 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c26)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1423.24 2858.02,1448.55 2887.25,1448.55 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c27)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1423.24 2858.02,1448.55 2887.25,1448.55 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c28)": {
+            "kind": "string",
+            "value": "0\t<rect x=2855.76 y=1423.24 width=33.75 height=33.75 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c29)": {
+            "kind": "string",
+            "value": "0\t<rect x=2855.76 y=1423.24 width=33.75 height=33.75 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c3)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=16.84 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=11.98 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c30)": {
+            "kind": "string",
+            "value": "0\t<rect x=2860.65 y=1428.13 width=23.96 height=23.96 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c31)": {
+            "kind": "string",
+            "value": "0\t<rect x=2860.65 y=1428.13 width=23.96 height=23.96 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c32)": {
+            "kind": "string",
+            "value": "0\t<line x1=2855.76 y1=1440.11 x2=2889.51 y2=1440.11 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2872.63 y1=1456.99 x2=2872.63 y2=1423.24 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c33)": {
+            "kind": "string",
+            "value": "0\t<line x1=2855.76 y1=1440.11 x2=2889.51 y2=1440.11 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2872.63 y1=1456.99 x2=2872.63 y2=1423.24 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c34)": {
+            "kind": "string",
+            "value": "0\t<line x1=2860.65 y1=1440.11 x2=2884.61 y2=1440.11 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2872.63 y1=1452.09 x2=2872.63 y2=1428.13 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c35)": {
+            "kind": "string",
+            "value": "0\t<line x1=2860.70 y1=1452.04 x2=2884.56 y2=1428.18 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2884.56 y1=1452.04 x2=2860.70 y2=1428.18 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c36)": {
+            "kind": "string",
+            "value": "0\t<line x1=2864.16 y1=1448.58 x2=2881.10 y2=1431.64 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2881.10 y1=1448.58 x2=2864.16 y2=1431.64 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c37)": {
+            "kind": "string",
+            "value": "0\t<line x1=2864.16 y1=1448.58 x2=2881.10 y2=1431.64 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2881.10 y1=1448.58 x2=2864.16 y2=1431.64 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c38)": {
+            "kind": "string",
+            "value": "0\t<line x1=2855.76 y1=1456.99 x2=2889.51 y2=1423.24 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>\t<line x1=2889.51 y1=1456.99 x2=2855.76 y2=1423.24 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c39)": {
+            "kind": "string",
+            "value": "0\t<line x1=2872.63 y1=1456.99 x2=2872.63 y2=1423.24 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c4)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2841.96,1440.11 2872.63,1409.45 2903.30,1440.11 2872.63,1470.78 style=fill:#FF0000/>\t<polygon points=2848.84,1440.11 2872.63,1416.32 2896.43,1440.11 2872.63,1463.91 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c40)": {
+            "kind": "string",
+            "value": "0\t<line x1=2872.63 y1=1456.99 x2=2872.63 y2=1423.24 stroke-linecap=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c41)": {
+            "kind": "string",
+            "value": "0\t<path d=M2853.19 1417.67 L2872.63 1451.33 L2892.07 1417.67 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c42)": {
+            "kind": "string",
+            "value": "0\t<path d=M2858.02 1423.24 L2872.63 1448.55 L2887.25 1423.24 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c43)": {
+            "kind": "string",
+            "value": "0\t<path d=M2858.02 1423.24 L2872.63 1448.55 L2887.25 1423.24 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c44)": {
+            "kind": "string",
+            "value": "0\t<path d=M2864.19 1440.11 L2872.63 1423.24 L2881.07 1440.11 Z M2872.63 1440.11 L2872.63 1456.99 style=fill:#FF0000;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c45)": {
+            "kind": "string",
+            "value": "0\t<path d=M2864.19 1440.11 L2872.63 1423.24 L2881.07 1440.11 Z M2872.63 1440.11 L2872.63 1456.99 style=fill:#FF0000;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c46)": {
+            "kind": "string",
+            "value": "0\t<path d=M2861.38 1440.11 L2872.63 1423.24 L2883.88 1440.11 M2872.63 1423.24 L2872.63 1456.99 stroke-linecap=round stroke-linejoin=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c47)": {
+            "kind": "string",
+            "value": "0\t<path d=M2861.38 1440.11 L2872.63 1423.24 L2883.88 1440.11 M2872.63 1423.24 L2872.63 1456.99 stroke-linecap=round stroke-linejoin=round style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c48)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=1.00 style=fill:#FF0000;stroke:none/>"
+          },
+          "scalar(c49)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=1.00 style=fill:#FF0000;stroke:none/>"
+          },
+          "scalar(c5)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2841.96,1440.11 2872.63,1409.45 2903.30,1440.11 2872.63,1470.78 style=fill:#FF0000/>\t<polygon points=2848.84,1440.11 2872.63,1416.32 2896.43,1440.11 2872.63,1463.91 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c50)": {
+            "kind": "string",
+            "value": "0"
+          },
+          "scalar(c51)": {
+            "kind": "string",
+            "value": "0"
+          },
+          "scalar(c52)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c53)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c54)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c55)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c56)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c57)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c58)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c59)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c6)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2848.88,1440.11 2872.63,1416.36 2896.38,1440.11 2872.63,1463.86 style=fill:#FF0000/>\t<polygon points=2855.76,1440.11 2872.63,1423.24 2889.51,1440.11 2872.63,1456.99 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c60)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c61)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c62)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c63)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c64)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c65)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c66)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c67)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c68)": {
+            "kind": "string",
+            "value": "0\t<circle cx=2872.63 cy=1440.11 r=21.74 style=fill:#FF0000/>\t<circle cx=2872.63 cy=1440.11 r=16.88 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c7)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2848.88,1440.11 2872.63,1416.36 2896.38,1440.11 2872.63,1463.86 style=fill:#FF0000/>\t<polygon points=2855.76,1440.11 2872.63,1423.24 2889.51,1440.11 2872.63,1456.99 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c8)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1407.95 2844.78,1456.19 2900.49,1456.19 style=fill:#FF0000/>\t<polygon points=2872.63,1417.67 2853.19,1451.33 2892.07,1451.33 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          },
+          "scalar(c9)": {
+            "kind": "string",
+            "value": "0\t<polygon points=2872.63,1407.95 2844.78,1456.19 2900.49,1456.19 style=fill:#FF0000/>\t<polygon points=2872.63,1417.67 2853.19,1451.33 2892.07,1451.33 style=fill:none;stroke:#FF0000;stroke-width:9.72/>"
+          }
+        },
+        "matrices": {},
+        "sample": null,
+        "dataset": null,
+        "stdout": "Number of observations (_N) was 0, now 6.\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c0 = c0 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c1 = c1 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c2 = c2 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c3 = c3 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c4 = c4 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c5 = c5 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c6 = c6 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c7 = c7 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c8 = c8 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c9 = c9 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c10 = c10 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c11 = c11 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c12 = c12 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c13 = c13 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c14 = c14 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c15 = c15 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c16 = c16 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c17 = c17 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c18 = c18 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c19 = c19 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c20 = c20 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c21 = c21 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c22 = c22 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c23 = c23 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c24 = c24 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c25 = c25 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c26 = c26 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c27 = c27 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c28 = c28 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c29 = c29 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c30 = c30 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c31 = c31 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c32 = c32 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c33 = c33 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c34 = c34 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c35 = c35 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c36 = c36 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c37 = c37 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c38 = c38 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c39 = c39 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c40 = c40 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c41 = c41 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c42 = c42 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c43 = c43 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c44 = c44 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c45 = c45 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c46 = c46 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c47 = c47 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c48 = c48 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c49 = c49 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c50 = c50 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c51 = c51 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c52 = c52 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c53 = c53 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c54 = c54 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c55 = c55 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c56 = c56 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c57 = c57 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c58 = c58 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c59 = c59 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c60 = c60 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c61 = c61 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c62 = c62 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c63 = c63 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c64 = c64 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c65 = c65 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c66 = c66 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c67 = c67 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n.   quietly graph export g.svg, replace\n.   file open svg using g.svg, read text\n.   file read svg line\n.   while r(eof) == 0 {\n  2.     if strpos(`\"`macval(line)'\"', \"#FF0000\") scalar c68 = c68 + subinstr(`\"`macval(line)'\"', char(34), \"\", .)\n  3.     file read svg line\n  4.   }\n.   file close svg\n. }\n",
+        "output_files": {},
+        "completed": true
+      }
+    ],
+    "eof_rc": 0,
+    "eof_completed": true,
+    "eof_diagnostic": null,
+    "execution_trace": [],
+    "confinement": null
+  }
+}

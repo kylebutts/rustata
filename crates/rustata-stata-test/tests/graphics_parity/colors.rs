@@ -309,7 +309,7 @@ fn plots_have_the_colors_that_are_given() {
             let svg = svg(&mut ours);
             let [fills, strokes] = ["fill", "stroke"].map(|part| kernel_colors(&svg, part, ""));
             found = given(fills, strokes, &usual[0]);
-            // The kernel draws crosses as circles, and its boxes have no outline.
+            // The kernel gives crosses a fill too, and its boxes have no outline.
             if ["(X)", "(+)", "box(1, "]
                 .iter()
                 .any(|word| command.contains(word))

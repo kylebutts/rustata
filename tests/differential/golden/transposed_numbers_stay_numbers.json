@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "case_id": "transposed_numbers_stay_numbers",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 0,
+      "variables": [],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": ".3/.4'  0\n1x1 .75 .75 .75\n.3/.4' [1,2] 0\n2x2 0 .75 0\n3'/4'  0\n1x1 .75 .75 .75\n3'/4' [1,2] 0\n2x2 0 .75 0\nS/S'  0\n1x1 1 1 1\nS/S' [1,2] 0\n2x2 0 1 0\nS'/S'  0\n1x1 1 1 1\nS'/S' [1,2] 0\n2x2 0 1 0\n3'^2  0\n1x1 9 9 9\n3'^2 [1,2] 0\n2x2 0 9 0\n3^2'  0\n1x1 9 9 9\n3^2' [1,2] 0\n2x2 0 9 0\nA/3'  0\n2x2 .33333333 .66666667 1\nA/3' [1,2] 503\nA[1,2]'/A[2,2]'  0\n1x1 .5 .5 .5\nA[1,2]'/A[2,2]' [1,2] 0\n2x2 0 .5 0\n(.3/.4', 1)  0\n1x2 .75 1 .75\n(.3/.4', 1) [1,2] 503\nb'/2'  0\n2x1 .5 .5 1\nb'/2' [1,2] 0\n2x2 0 .5 0\n1/(2)'  0\n1x1 .5 .5 .5\n1/(2)' [1,2] 0\n2x2 0 .5 0\n1/(1+1)'  0\n1x1 .5 .5 .5\n1/(1+1)' [1,2] 0\n2x2 0 .5 0\n1/b[1,2]''  0\n1x1 .5 .5 .5\n1/b[1,2]'' [1,2] 0\n2x2 0 .5 0\nsqrt(4')  0\n1x1 2 2 2\nsqrt(4') [1,2] 0\n2x2 0 2 0\nJ(1, 2', 1)  0\n1x2 1 1 1\nJ(1, 2', 1) [1,2] 503\n!3'  0\n1x1 0 0 0\n!3' [1,2] 0\n2x2 0 0 0\n2>1'  0\n1x1 1 1 1\n2>1' [1,2] 0\n2x2 0 1 0\n.'/2  0\n1x1 . . .\n.'/2 [1,2] 0\n2x2 0 . 0\n1/b'  109\n1/b' [1,2] 109\n1/A[1,1..2]'  109\n1/A[1,1..2]' [1,2] 109\nb'^2  109\nb'^2 [1,2] 109\n1/(b*b')'  109\n1/(b*b')' [1,2] 109\n",
+    "output_files": {},
+    "completed": true
+  }
+}

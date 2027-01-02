@@ -56,6 +56,11 @@ export class RustataClient {
     return this.transport.request("session.eval", { code }, options);
   }
 
+  /** `eval` for lines from the editor: several commands restore at their end what they preserve. */
+  evalSelection(code: string, options?: RequestOptions): Promise<ExecResult> {
+    return this.transport.request("session.eval", { code, selection: true }, options);
+  }
+
   /** Execute a workspace do-file (a missing extension means `.do`). */
   runFile(path: string, options?: RequestOptions): Promise<ExecResult> {
     return this.transport.request("session.run_file", { path }, options);

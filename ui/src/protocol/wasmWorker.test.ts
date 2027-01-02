@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import * as telemetry from "../lib/telemetry";
+import { errorTelemetry } from "../state/store";
 import { PROTOCOL_VERSION } from "./constants";
 import type { SessionEvent } from "./types";
 import { WasmWorkerTransport, isWasmRuntime, type WorkerLike } from "./wasmWorker";
@@ -27,9 +29,13 @@ class FakeWasmWorker implements WorkerLike {
   readonly sentParts: string[][] = [];
   failSessionExport = false;
   trapOnSnapshot = false;
+  /** The calls that crash the engine. */
+  trapOn: (message: WorkerInboundMessage) => boolean = () => false;
   refuseSession = false;
   /** Do not start: `script` when even the worker itself does not load. */
   failInit: InitStage | "script" | null = null;
+  /** That is a crash. */
+  failCrashed = false;
   /** Never answer the init message. */
   hangInit = false;
   /** What this worker compiles when it is not given an engine. */
@@ -45,12 +51,22 @@ class FakeWasmWorker implements WorkerLike {
     return { state: JSON.stringify({ n_obs: 4, n_vars: 2, part: name }), partNames: [name], parts };
   }
 
+  lastCall(): number {
+    const message = this.received.at(-1)!;
+    return message.type === "init" ? 0 : message.callId;
+  }
+
   emit(data: WorkerOutboundMessage): void {
     this.onmessage?.({ data } as MessageEvent<WorkerOutboundMessage>);
   }
 
   postMessage(message: WorkerInboundMessage): void {
     this.received.push(message);
+    if (message.type !== "init" && this.trapOn(message)) {
+      const { callId } = message;
+      queueMicrotask(() => this.emit({ type: "fatal", callId, message: "unreachable" }));
+      return;
+    }
     if (message.type === "init") {
       if (this.hangInit) return;
       const { failInit } = this;
@@ -59,7 +75,14 @@ class FakeWasmWorker implements WorkerLike {
         return;
       }
       if (failInit) {
-        queueMicrotask(() => this.emit({ type: "init_error", stage: failInit, message: "HTTP 500" }));
+        queueMicrotask(() => 
+          this.emit({
+            type: "init_error",
+            stage: failInit,
+            message: "HTTP 500",
+            crashed: this.failCrashed,
+          }),
+        );
         return;
       }
       if (!message.engine) {
@@ -359,6 +382,12 @@ class FakeWasmWorker implements WorkerLike {
     this.terminated = true;
   }
 }
+
+const REASON = "With large data, that usually means it ran out of memory (it can use 4 GB at most).";
+const NOT_BACK =
+  "Programs, Mata, constraints and settings such as the seed are not: run those lines again.";
+const ADVICE =
+  "Try fewer rows or variables, or use the desktop app or the command line, which do not have this limit.";
 
 describe("WasmWorkerTransport", () => {
   it("detects wasm runtime from query param or global flag", () => {
@@ -701,7 +730,9 @@ describe("WasmWorkerTransport", () => {
     expect(workers[0].terminated).toBe(true);
     expect(workers[1].data).toBe("one");
     expect(notices).toEqual([
-      "The browser engine restarted and your last command is undone. Run it again.",
+      "The browser engine stopped after your last command, while the page was copying the session. " +
+        `${REASON} Your data, results and files are back as they were before your last command. ` +
+        `${NOT_BACK} ${ADVICE}`,
     ]);
     // Revisions repeat with other data after a step back, so nothing cached may survive it.
     expect(sessions).toEqual(["wasm-1-gen-2"]);
@@ -915,13 +946,217 @@ describe("WasmWorkerTransport", () => {
   });
 
   it("goes on after the worker itself crashed", async () => {
-    const { transport, workers, run } = await connected();
+    const { transport, workers, notices, run } = await connected();
     await run("SET one");
     workers[0].onerror?.({ message: "worker crashed" } as ErrorEvent);
-    expect(transport.status).toEqual({ state: "error", detail: "worker crashed" });
     expect(workers[0].terminated).toBe(true);
-    await transport.connect();
+    await vi.waitFor(() => expect(transport.status.state).toBe("connected"));
     expect(workers[1].data).toBe("one");
+    expect(notices).toEqual([
+      `The browser engine stopped. ${REASON} Your data, results and files are back. ${NOT_BACK} ${ADVICE}`,
+    ]);
+    // The same in the middle of a command. An error event need not have a message.
+    workers[1].holdExec = true;
+    const busy = run("sleep 1000");
+    workers[1].onerror?.({} as ErrorEvent);
+    await expect(busy).rejects.toThrow(/^The browser engine stopped while running this command\./);
+    transport.close();
+  });
+
+  const runs = (code: string) => (message: WorkerInboundMessage) =>
+    message.type === "rpc" && message.requestJson.includes(code);
+
+  it("says what a crash undid, and goes on", async () => {
+    const { transport, workers, notices, statuses, run } = await connected((worker) => {
+      worker.trapOn = runs("margins");
+    });
+    await run("/* WRITE_OUT SET one */");
+    const events: SessionEvent[] = [];
+    transport.onEvent((event) => events.push(event));
+    await expect(run("margins treat")).rejects.toMatchObject({
+      kind: "engine_crash",
+      message:
+        `The browser engine stopped while running this command. ${REASON} Your data, results ` +
+        `and files are back as they were before the command. ${NOT_BACK} ${ADVICE}`,
+    });
+    // Said once, when the next command can run.
+    expect(transport.status.state).toBe("connected");
+    expect(workers[1].data).toBe("one");
+    expect(statuses).toEqual(["connecting", "connected", "reconnecting", "connected"]);
+    expect(notices).toEqual([]);
+    expect((await run("display 1")).rc).toBe(0);
+    // The new engine uses numbers of events again, and its events still arrive.
+    expect(events.map((event) => event.kind)).toEqual(["output"]);
+    expect((await transport.downloadFile("out.csv")).length).toBeGreaterThan(0);
+
+    // Commands that no copy has are undone as well.
+    workers[1].failSessionExport = true;
+    await run("SET two");
+    await expect(run("margins treat")).rejects.toThrow(
+      /are back as they were before your last 2 commands\./,
+    );
+    transport.close();
+  });
+
+  it("names a crash during an import and an upload", async () => {
+    const { transport, workers, notices } = await connected((worker, nth) => {
+      if (nth === 1) worker.trapOn = (message) => message.type === "import_data";
+      if (nth === 2) worker.trapOn = (message) => message.type === "upload";
+    });
+    await expect(transport.importWorkspaceData("big.csv")).rejects.toThrow(
+      /stopped while running this command\..* as they were before the command\./,
+    );
+    const upload = transport.uploadFiles([{ path: "big.csv", bytes: new Uint8Array(3) }]);
+    await expect(upload).rejects.toThrow(
+      /stopped while importing a file\..* Your data, results and files are back\./,
+    );
+    expect(workers).toHaveLength(3);
+    // The workbench shows both itself.
+    expect(notices).toEqual([]);
+    transport.close();
+  });
+
+  it("says that the data is gone after a second crash, while the session is restored", async () => {
+    const { transport, workers, notices, run } = await connected((worker, nth) => {
+      worker.trapOn = runs("margins");
+      worker.refuseSession = nth === 2;
+    });
+    await run("SET one");
+    await expect(run("margins treat")).rejects.toMatchObject({
+      message:
+        `The browser engine stopped while running this command. ${REASON} It could not bring back ` +
+        `your data and results. Your files are still in the workspace. ${ADVICE}`,
+    });
+    expect(workers[2].data).toBe("empty");
+    expect(notices).toEqual([]);
+    transport.close();
+  });
+
+  it("keeps everything when no engine starts after a crash", async () => {
+    const { transport, workers, notices, run } = await connected((worker, nth) => {
+      worker.trapOn = runs("margins");
+      // No room for the data, and then not even for the files.
+      if (nth === 2) worker.refuseSession = true;
+      if (nth === 3) {
+        worker.postMessage = () =>
+          queueMicrotask(() =>
+            worker.emit({
+              type: "init_error",
+              stage: "engine",
+              message: "unreachable",
+              crashed: true,
+            }),
+          );
+      }
+      // The page itself has no memory for another copy.
+      if (nth === 4) {
+        worker.postMessage = () => {
+          throw new RangeError("Array buffer allocation failed");
+        };
+      }
+    });
+    await run("SET one");
+    const detail =
+      "The browser engine could not start again, most likely because there is not enough memory. " +
+      "Close other tabs, then choose Try again. Your data and files are still in this tab: do not close or reload it.";
+    await expect(run("margins treat")).rejects.toMatchObject({
+      message: `The browser engine stopped while running this command. ${REASON} ${detail}`,
+    });
+    expect(transport.status).toEqual({ state: "error", detail });
+    await expect(transport.connect()).rejects.toThrow(detail);
+    await transport.connect();
+    expect(workers.at(-1)!.data).toBe("one");
+    expect(notices).toEqual([]);
+    transport.close();
+  });
+
+  it("says so without any data when the engine crashes at its first start", async () => {
+    for (const where of ["init", "snapshot", "session.info"]) {
+      const { transport, workers, notices } = create((worker, nth) => {
+        if (nth > 1) return;
+        if (where === "init") worker.failInit = "engine";
+        worker.failCrashed = true;
+        worker.trapOn = (message) =>
+          message.type === where || (message.type === "rpc" && runs(where)(message));
+      });
+      const start = transport.connect();
+      await expect(start, where).rejects.toThrow(/^The browser engine could not start( again)?, most likely/);
+      expect(transport.status.state).toBe("error");
+      expect(workers).toHaveLength(1);
+      expect(workers[0].terminated).toBe(true);
+      await transport.connect();
+      expect(transport.status.state).toBe("connected");
+      expect(workers).toHaveLength(2);
+      expect(notices).toEqual([]);
+      transport.close();
+    }
+  });
+
+  it("keeps the data without any files when no engine starts after a crash", async () => {
+    const { transport, workers, run } = await connected((worker, nth) => {
+      worker.trapOn = runs("margins");
+      if (nth === 2) worker.refuseSession = true;
+      if (nth === 3) {
+        worker.failInit = "engine";
+        worker.failCrashed = true;
+      }
+    });
+    await transport.deleteFile("01_ols_margins.do");
+    await run("SET one");
+    await expect(run("margins treat")).rejects.toThrow(/Your data and files are still in this tab/);
+    await transport.connect();
+    expect(workers.at(-1)!.data).toBe("one");
+    transport.close();
+  });
+
+  it("does not listen to a worker that it stopped", async () => {
+    const report = vi.spyOn(telemetry, "emitWorkbenchTelemetry");
+    const { transport, workers, notices, run, interrupt } = await connected();
+    await interrupt();
+    workers[1].holdExec = true;
+    const busy = run("sleep 1000");
+    workers[0].onerror?.({} as ErrorEvent);
+    expect(workers[1].terminated).toBe(false);
+    // An engine that crashes, and then its worker as well.
+    workers[1].emit({ type: "fatal", callId: workers[1].lastCall(), message: "unreachable" });
+    workers[1].onerror?.({} as ErrorEvent);
+    await expect(busy).rejects.toMatchObject({ kind: "engine_crash" });
+    expect(workers).toHaveLength(3);
+    expect(notices).toEqual([]);
+    expect(report).not.toHaveBeenCalled();
+    transport.close();
+  });
+
+  it("gives what waited for a restart all its events", async () => {
+    const { transport, workers, run } = await connected((worker) => {
+      worker.trapOn = runs("margins");
+    });
+    await run("SET one");
+    const events: SessionEvent[] = [];
+    transport.onEvent((event) => events.push(event));
+    const crash = run("margins treat").catch(() => {});
+    await vi.waitFor(() => expect(workers).toHaveLength(2));
+    await run("display 1");
+    await crash;
+    expect(events.map((event) => event.kind)).toEqual(["output"]);
+    transport.close();
+  });
+
+  it("counts a crash once, by its category alone", async () => {
+    const report = vi.spyOn(telemetry, "emitWorkbenchTelemetry");
+    const { transport, workers, run } = await connected((worker, nth) => {
+      if (nth > 1) worker.trapOn = runs("margins");
+    });
+    workers[0].trapOnSnapshot = true;
+    const codes = { error_type: "transport_error", error_category: "engine_crash" };
+    await run("SET smith_income");
+    await vi.waitFor(() => expect(transport.status.state).toBe("connected"));
+    expect(workers).toHaveLength(2);
+    expect(report.mock.calls).toEqual([["workbench_exception", "wasm", { ...codes, rc: null }]]);
+    // The workbench reports the commands that fail.
+    const error = await run("margins smith_income").catch((err: unknown) => err);
+    expect(errorTelemetry(error)).toEqual(codes);
+    expect(report).toHaveBeenCalledTimes(1);
     transport.close();
   });
 });

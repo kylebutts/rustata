@@ -12,6 +12,10 @@ pub(super) struct Whole {
 }
 
 impl Whole {
+    pub(super) fn new(numbers: Vec<f64>, selected: usize) -> Self {
+        Self { numbers, selected }
+    }
+
     /// `None` if the argument is not read here: its values are the same as those of
     /// [`EgenCall::values`], but there is no list of them with a place for every row.
     pub(super) fn read(session: &StataSession, call: &EgenCall) -> Option<Self> {

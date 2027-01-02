@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "case_id": "failed_load_in_programs_and_frames",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 12,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "quiet"
+            },
+            {
+              "kind": "str",
+              "value": "loud"
+            },
+            {
+              "kind": "str",
+              "value": "returns"
+            },
+            {
+              "kind": "str",
+              "value": "frame other"
+            },
+            {
+              "kind": "str",
+              "value": "frame copied, fit"
+            },
+            {
+              "kind": "str",
+              "value": "frame copied"
+            },
+            {
+              "kind": "str",
+              "value": "frame copied, load"
+            },
+            {
+              "kind": "str",
+              "value": "frame default"
+            },
+            {
+              "kind": "str",
+              "value": "held"
+            },
+            {
+              "kind": "str",
+              "value": "unheld"
+            },
+            {
+              "kind": "str",
+              "value": "preserved"
+            },
+            {
+              "kind": "str",
+              "value": "restored"
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e:     0 b: . n: 0 r: after before . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "601 e:     0 b: . n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e:     0 b: . n: 0 r:  . . all: first"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

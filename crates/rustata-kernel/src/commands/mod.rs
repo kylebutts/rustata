@@ -18,6 +18,7 @@ pub mod io;
 pub(crate) mod narrowing;
 pub mod nonparam;
 pub mod panel;
+pub mod panel_tables;
 pub mod pkg_mirror;
 mod rank_correlation;
 mod replace_blocks;
@@ -27,6 +28,7 @@ pub mod stats;
 pub mod tabdisp;
 pub mod vars_egen;
 pub(crate) mod weak_instrument_values;
+pub(crate) mod webuse;
 pub mod wrangle;
 pub mod xi;
 
@@ -51,6 +53,7 @@ pub(crate) fn varabbrev_enabled() -> bool {
 }
 
 use crate::dataset::{RowList, StataDataset};
+use crate::runtime::by_groups::MarkedGroup;
 use crate::runtime::expr::{
     BoundEvalCtx, BoundNumExpr, DenseRows, DrawnExpr, Expr, FLAT_BLOCK_LEN, PreparedCols, RowBlock,
     count_on, draws, eval_expr, parse_expr,
@@ -897,6 +900,18 @@ impl Iterator for SelectedRows<'_> {
     }
 }
 
+/// Run a command that leaves no `r()` when it fails, not even that of an earlier command.
+pub(crate) fn without_r_after_failure<T>(
+    session: &mut StataSession,
+    run: impl FnOnce(&mut StataSession) -> Result<T, SessionError>,
+) -> Result<T, SessionError> {
+    let result = run(session);
+    if result.is_err() {
+        session.r_returns_mut().clear();
+    }
+    result
+}
+
 /// Evaluate combined `if` and `in` qualifiers (plus active `by`-group row restriction) into a
 /// compact [`RowSelection`], using the prepared columns of the dataset and [`BoundNumExpr`]
 /// when safe.
@@ -917,7 +932,7 @@ pub(crate) fn eval_row_selection_from_ast(
     if_ast: Option<&Expr>,
     in_range: Option<&InRange>,
 ) -> Result<RowSelection, SessionError> {
-    eval_row_selection_with_extra_range(session, if_ast, in_range, None)
+    eval_row_selection_in_group(session, if_ast, in_range, None)
 }
 
 /// Evaluate a pure `BoundNumExpr` into `m_slice` in `FLAT_BLOCK_LEN` (64-row) packed blocks.
@@ -1013,18 +1028,33 @@ pub(crate) fn matching_rows(
     Ok(Some(RowSelection::Mask(rows)))
 }
 
-/// Evaluate `if` / `in` qualifiers intersected with both `session.row_restriction()` and an
-/// optional contiguous `extra_range` (used by `mark` / `marksample` inside `byable(recall)`).
+/// Evaluate `if` / `in` qualifiers inside `session.row_restriction()` and the rows of a `group`,
+/// if there is one (`mark` / `marksample` inside `byable(recall)`).
 ///
 /// Intersects contiguous ranges in O(1) and evaluates `if` only inside the effective window
-/// (`O(|group|)` instead of `O(N)` when restricted to a small `by:` range).
-pub(crate) fn eval_row_selection_with_extra_range(
+/// (`O(|group|)` instead of `O(N)` when restricted to a small `by:` range). Black-box Stata 19.5:
+/// `sum()` and random numbers in `if` step with the rows of the group only, also if these do not
+/// stand side by side.
+pub(crate) fn eval_row_selection_in_group(
     session: &StataSession,
     if_ast: Option<&Expr>,
     in_range: Option<&InRange>,
-    extra_range: Option<std::ops::Range<usize>>,
+    group: Option<MarkedGroup>,
 ) -> Result<RowSelection, SessionError> {
     let n_obs = session.dataset().n_obs();
+    let (extra_range, mut group_mask) = match group {
+        Some(MarkedGroup::Range(range)) => (Some(range), None),
+        Some(MarkedGroup::Mask(mask)) => (None, Some(mask)),
+        None => (None, None),
+    };
+    // Black-box Stata 19.5: an unknown name or text is an error in `if` also without observations,
+    // and one that comes before those of `in`.
+    if n_obs == 0
+        && let Some(condition) = if_ast
+    {
+        data::probe_expr_side_effect_free(session, condition, None)?.as_num()?;
+        crate::runtime::expr_ext::reset_running_sums();
+    }
     let (
         std::ops::Range {
             start: mut lo,
@@ -1035,6 +1065,10 @@ pub(crate) fn eval_row_selection_with_extra_range(
     if lo >= hi {
         return Ok(RowSelection::Range(0, 0));
     }
+    if let (Some(group), Some(rest)) = (&mut group_mask, mask_restriction) {
+        (group.iter_mut().zip(rest)).for_each(|(group, rest)| *group &= rest);
+    }
+    let mask_restriction = group_mask.as_deref().or(mask_restriction);
 
     let Some(ast) = if_ast else {
         if let Some(rest) = mask_restriction {
@@ -1454,6 +1488,29 @@ pub fn resolve_varlist(
     Ok(out)
 }
 
+/// The variables that an `export` command writes: all of them without a list, and a repeated one
+/// each time.
+pub(crate) fn resolve_exported_vars(
+    dataset: &StataDataset,
+    raw: &str,
+) -> Result<Vec<String>, SessionError> {
+    let list = raw.trim();
+    let inner = list
+        .strip_prefix('(')
+        .and_then(|list| list.strip_suffix(')'));
+    if inner.unwrap_or(list).trim().is_empty() {
+        return resolve_varlist(dataset, "", true);
+    }
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    if raw
+        .match_indices('(')
+        .any(|(at, _)| raw[..at].ends_with(in_name))
+    {
+        return Err(SessionError::runtime(101, "( not allowed"));
+    }
+    resolve_varlist_repeats(dataset, raw)
+}
+
 /// [`resolve_varlist`] without its removal of duplicates: `x x*` names `x` twice.
 pub(crate) fn resolve_varlist_repeats(
     dataset: &StataDataset,
@@ -1670,11 +1727,25 @@ pub fn unquote_stata_string(raw: &str) -> Result<String, SessionError> {
 /// Stata 19.5: a quote that is never closed ends with the input, and the token gets the one closing
 /// quote that is missing (`: list uniq` of `a "b c` is `a "b c"`).
 pub fn split_quoted_tokens(input: &str) -> Result<Vec<String>, SessionError> {
-    let (mut tokens, open) = split_tokens(input, false);
+    Ok(closed(split_tokens(input, false)))
+}
+
+/// [`split_quoted_tokens`] for `merge`, where a quote ends a word (`using"a b"`).
+pub(crate) fn split_file_tokens(input: &str) -> Vec<String> {
+    closed(split_tokens(input, true))
+}
+
+/// The tokens with the quote that is never closed.
+fn closed((mut tokens, open): (Vec<String>, bool)) -> Vec<String> {
     if let Some(last) = tokens.last_mut().filter(|_| open) {
         last.push_str(if last.starts_with('"') { "\"" } else { "\"'" });
     }
-    Ok(tokens)
+    tokens
+}
+
+/// Whether `text` starts with a quote, plain or compound.
+pub(crate) fn starts_quote(text: &str) -> bool {
+    text.starts_with('"') || text.starts_with("`\"")
 }
 
 /// [`split_quoted_tokens`] for the commands that refuse a quote that is never closed.
@@ -1688,12 +1759,11 @@ pub fn split_closed_tokens(input: &str) -> Result<Vec<String>, SessionError> {
 /// The tokens of `input` as they stand there, and whether the quote of the last one is never closed.
 /// With `quote_ends_word` a word also ends before a quote (`1"a"`).
 pub(crate) fn split_tokens(input: &str, quote_ends_word: bool) -> (Vec<String>, bool) {
-    let is_quote = |text: &str| text.starts_with('"') || text.starts_with("`\"");
     let mut out = Vec::new();
     let mut open = false;
     let mut rest = input.trim_ascii_start();
     while !rest.is_empty() {
-        let len = if is_quote(rest) {
+        let len = if starts_quote(rest) {
             let len = quoted_len(rest);
             open = len.is_none();
             len
@@ -1701,7 +1771,7 @@ pub(crate) fn split_tokens(input: &str, quote_ends_word: bool) -> (Vec<String>, 
             let mut ends = rest.char_indices().map(|(at, _)| at);
             ends.find(|&at| {
                 rest.as_bytes()[at].is_ascii_whitespace()
-                    || quote_ends_word && is_quote(&rest[at..])
+                    || quote_ends_word && starts_quote(&rest[at..])
             })
         };
         let (token, tail) = rest.split_at(len.unwrap_or(rest.len()));

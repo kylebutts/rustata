@@ -1,0 +1,2506 @@
+{
+  "schema_version": 1,
+  "case_id": "row_weights_and_quoted_lists",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 136,
+      "variables": [
+        {
+          "name": "found",
+          "storage_type": {
+            "kind": "str",
+            "width": 600
+          },
+          "label": null,
+          "display_format": "%600s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=_n]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=_n] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=r(mean) n=r(N), window(20) stepsize(10) clear: summarize x [aw=_n] if id > 5: m n 4   r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling _b, window(20) stepsize(20) clear: regress y1 x [aw=_n]: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=_N-_n+1]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=_N-_n+1] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=r(mean) n=r(N), window(20) stepsize(10) clear: summarize x [aw=_N-_n+1] if id > 5: m n 4   r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling _b, window(20) stepsize(20) clear: regress y1 x [aw=_N-_n+1]: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=z[_n+1]+1]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=z[_n+1]+1] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=r(mean) n=r(N), window(20) stepsize(10) clear: summarize x [aw=z[_n+1]+1] if id > 5: m n 4   r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling _b, window(20) stepsize(20) clear: regress y1 x [aw=z[_n+1]+1]: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=1+ _n/_N]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=1+ _n/_N] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=r(mean) n=r(N), window(20) stepsize(10) clear: summarize x [aw=1+ _n/_N] if id > 5: m n 4   r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling _b, window(20) stepsize(20) clear: regress y1 x [aw=1+ _n/_N]: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=z + 1]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=z + 1] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=r(mean) n=r(N), window(20) stepsize(10) clear: summarize x [aw=z + 1] if id > 5: m n 4   r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling _b, window(20) stepsize(20) clear: regress y1 x [aw=z + 1]: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(N) n=_N, by(g) clear: summarize x: m n 2  r(N) _N"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=r(N) n=_N if id > 5, window(20) stepsize(20) clear: summarize x: m n 2   r(N) _N"
+            },
+            {
+              "kind": "str",
+              "value": "statsby a=id[3] b=id, by(g) clear: summarize x: a b 2  id[3] id"
+            },
+            {
+              "kind": "str",
+              "value": "rolling a=id[3] b=id if id > 5, window(20) stepsize(20) clear: summarize x: a b 2   id[3] id"
+            },
+            {
+              "kind": "str",
+              "value": "statsby a=x[_N] b=(r(mean)+id[2]), by(g) clear: summarize x: a b 2  x[_N] r(mean)+id[2]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling a=x[_N] b=(r(mean)+id[2]) if id > 5, window(20) stepsize(20) clear: summarize x: a b 2   x[_N] r(mean)+id[2]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=_n]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=_n] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=_N-_n+1]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=_N-_n+1] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=z[_n+1]+1]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=z[_n+1]+1] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=1+ _n/_N]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=1+ _n/_N] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N), by(g) clear: summarize x [aw=z + 1]: m n 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g) clear total: regress y1 x [aw=z + 1] if _n > 7: _b_x _b_cons 3  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(N) n=_N, by(g) clear: summarize x: m n 2  r(N) _N"
+            },
+            {
+              "kind": "str",
+              "value": "statsby a=id[3] b=id, by(g) clear: summarize x: a b 2  id[3] id"
+            },
+            {
+              "kind": "str",
+              "value": "statsby a=x[_N] b=(r(mean)+id[2]), by(g) clear: summarize x: a b 2  x[_N] r(mean)+id[2]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=id[2] if _n > 20, by(g) clear: summarize x [aw=_n]: m n 2  r(mean) id[2]"
+            },
+            {
+              "kind": "str",
+              "value": "id"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b\", by(g) clear: regress y1 x: _b_x _b_cons 2  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b\", window(20) stepsize(20) clear: regress y1 x: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_se\" \"_b\", by(g) clear: regress y1 x: _se_x _se_cons 2  _b[x] _b[_cons] _se[x] _se[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_se\" \"_b\", window(20) stepsize(20) clear: regress y1 x: _se_x _se_cons 3   _b[x] _b[_cons] _se[x] _se[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b[x] _se[x]\", by(g) clear: regress y1 x: _stat_1 _stat_2 2  _b[x] _se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b[x] _se[x]\", window(20) stepsize(20) clear: regress y1 x: _stat_1 _stat_2 3   _b[x] _se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b[x]\" \"_se[x]\", by(g) clear: regress y1 x: _stat_1 _stat_2 2  _b[x] _se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b[x]\" \"_se[x]\", window(20) stepsize(20) clear: regress y1 x: _stat_1 _stat_2 3   _b[x] _se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"r(mean) r(sd)\", by(g) clear: summarize x: _stat_1 _stat_2 2  r(mean) r(sd)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"r(mean) r(sd)\", window(20) stepsize(20) clear: summarize x: _stat_1 _stat_2 3   r(mean) r(sd)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=\"r(mean)\" s = \"r(sd)\", by(g) clear: summarize x: m s 2  r(mean) r(sd)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=\"r(mean)\" s = \"r(sd)\", window(20) stepsize(20) clear: summarize x: m s 3   r(mean) r(sd)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"m=r(mean) s=r(sd)\", by(g) clear: summarize x: m s 2  r(mean) r(sd)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"m=r(mean) s=r(sd)\", window(20) stepsize(20) clear: summarize x: m s 3   r(mean) r(sd)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=(r(mean)) \"r(sd)\" k=r(N), by(g) clear: summarize x: _stat_2 k 2  r(mean) r(sd) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "rolling m=(r(mean)) \"r(sd)\" k=r(N), window(20) stepsize(20) clear: summarize x: _stat_2 k 3   r(mean) r(sd) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"t=_b[x]/_se[x]\" _b, by(g) clear: regress y1 x: _b_cons _eq2_t 2  _b[x] _b[_cons] _b[x]/_se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"t=_b[x]/_se[x]\" _b, window(20) stepsize(20) clear: regress y1 x: _b_cons _eq2_t 3   _b[x] _b[_cons] _b[x]/_se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b[ ], by(g) clear: regress y1 x: _b_x _b_cons 2  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "rolling _b[ ], window(20) stepsize(20) clear: regress y1 x: _b_x _b_cons 3   _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b _se\", by(g) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b _se\", window(20) stepsize(20) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b e(N)\", by(g) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b e(N)\", window(20) stepsize(20) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b[ ]\", by(g) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b[ ]\", window(20) stepsize(20) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"_b[x] - 1\" e(N), by(g) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"_b[x] - 1\" e(N), window(20) stepsize(20) clear: regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"r(mean), r(sd)\", by(g) clear: summarize x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "rolling \"r(mean), r(sd)\", window(20) stepsize(20) clear: summarize x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "simulate \"_b _se\", reps(1): regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "bootstrap \"_b _se\", reps(2) seed(1): regress y1 x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "simulate _b[ ], reps(1): regress y1 x: _b_x _b_cons 1 _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "bootstrap _b[ ], reps(2) seed(1): regress y1 x: x _cons"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 x\" _b, by(g) clear: b_x b_cons 2  _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 x\" _b _se e(N), by(g) clear: se_cons _stat_3 2  _b[x] _b[_cons] _se[x] _se[_cons] e(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 x\" \"_b[x] _se[x]\", by(g) clear: _stat_1 _stat_2 2  _b[x] _se[x]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 x\" e(N) k=e(r2), by(g) clear: _stat_1 k 2  e(N) e(r2)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 x\" , by(g) clear: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 x\" k=e(r2)/2 e(N), by(g) clear: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"sureg (y1 x) (y2 x z)\" _b, by(g) clear: b_z b_1cons 2  [y1]_b[x] [y1]_b[_cons] [y2]_b[x] [y2]_b[z] [y2]_b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"regress y1 i.o, robust\" _b, by(g) clear total: _stat_2 b_cons 3  _b[1b.o] _b[2.o] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"summarize x\" m=r(mean) r(N), by(g) clear: m _stat_1 2  r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"summarize x\" m=r(mean) if id > 4, by(g) clear: 101 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"summarize x if x > 3\" m=r(mean), by(g) clear: g m 2  r(mean)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, clear: regress y1 x: _b_x _b_cons 1 _b[x] _b[_cons]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby, clear total: summarize x: max sum 1 r(N) r(sum_w) r(mean) r(Var) r(sd) r(min) r(max) r(sum)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) n=r(N) if x > 4, by() clear: summarize x [aw=_n]: m n 1 r(mean) r(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby _b, by(g g) clear: regress y1 x: 110 60"
+            },
+            {
+              "kind": "str",
+              "value": " y2"
+            },
+            {
+              "kind": "str",
+              "value": "g y2"
+            },
+            {
+              "kind": "str",
+              "value": " y2"
+            },
+            {
+              "kind": "str",
+              "value": "g o y2"
+            },
+            {
+              "kind": "str",
+              "value": " y2"
+            },
+            {
+              "kind": "str",
+              "value": " y2"
+            },
+            {
+              "kind": "str",
+              "value": "regress y1 x if t > 9: regress 34"
+            },
+            {
+              "kind": "str",
+              "value": "margins"
+            },
+            {
+              "kind": "str",
+              "value": "regress y1 x [aw=_n]: regress 40"
+            },
+            {
+              "kind": "str",
+              "value": "margins"
+            },
+            {
+              "kind": "str",
+              "value": "logit d x: logit 40"
+            },
+            {
+              "kind": "str",
+              "value": "margins"
+            },
+            {
+              "kind": "str",
+              "value": "no fit: regress"
+            },
+            {
+              "kind": "str",
+              "value": "statsby n=id[3] k=id, by(g) clear total: summarize x in 5/40: n k 3  id[3] id"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) in 5/40, by(g) clear: summarize x [aw=_n]: g m 2  r(mean)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) a=id[1] in 5/40, by(g) clear total: summarize x: m a 3  r(mean) id[1]"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=r(mean) a=id[1], by(g) clear total: summarize x [aw=_n]: m a 3  r(mean) id[1]"
+            },
+            {
+              "kind": "str",
+              "value": "regress y2 L.x: x id"
+            },
+            {
+              "kind": "str",
+              "value": "summarize x: id"
+            },
+            {
+              "kind": "str",
+              "value": " a=id[1]: summarize x [aw=_n] x id"
+            },
+            {
+              "kind": "str",
+              "value": "values"
+            },
+            {
+              "kind": "str",
+              "value": " f=r(f): ifonly x id"
+            },
+            {
+              "kind": "str",
+              "value": "values"
+            },
+            {
+              "kind": "str",
+              "value": "by(g) a=id[1]: summarize x [aw=_n] id"
+            },
+            {
+              "kind": "str",
+              "value": "values"
+            },
+            {
+              "kind": "str",
+              "value": "by(g) f=r(f): ifonly x id"
+            },
+            {
+              "kind": "str",
+              "value": "values"
+            },
+            {
+              "kind": "str",
+              "value": "by(g) total a=id[1]: summarize x [aw=_n] id"
+            },
+            {
+              "kind": "str",
+              "value": "values"
+            },
+            {
+              "kind": "str",
+              "value": "by(g) total f=r(f): ifonly x id"
+            },
+            {
+              "kind": "str",
+              "value": "values"
+            },
+            {
+              "kind": "str",
+              "value": "statsby a=id[1] m=r(mean), by(g) clear: summarize x [aw=_n]: a m 2  id[1] r(mean)"
+            },
+            {
+              "kind": "str",
+              "value": "without o: "
+            },
+            {
+              "kind": "str",
+              "value": "statsby a=id[1] m=r(mean), by(g) clear: summarize x [aw=_n]: a m 2  id[1] r(mean)"
+            },
+            {
+              "kind": "str",
+              "value": "without place: "
+            },
+            {
+              "kind": "str",
+              "value": "rolling e(N) n=c(N), window(20) stepsize(20) clear: regress y2 x: _stat_1 n 3   e(N) c(N)"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=s==\"even\", by(g) clear: summarize x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=(s==\"even\"), by(g) clear: summarize x: g m 2  s==\"even\""
+            },
+            {
+              "kind": "str",
+              "value": "statsby r(mean), by clear: summarize x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby r(mean), by(, missing) clear: summarize x: 102 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby r(mean), by( ) clear: summarize x:  _stat_1 1 r(mean)"
+            },
+            {
+              "kind": "str",
+              "value": "sample of regress y2 x [aw=_n] if z > 3: regress"
+            },
+            {
+              "kind": "str",
+              "value": "sample of summarize x: regress"
+            },
+            {
+              "kind": "str",
+              "value": "statsby m=\"r(mean)\"+1, by(g) clear: summarize x: 198 60"
+            },
+            {
+              "kind": "str",
+              "value": "statsby \"m\"=r(mean), by(g) clear: summarize x: g m 2  r(mean)"
+            },
+            {
+              "kind": "str",
+              "value": "total: regress"
+            }
+          ]
+        },
+        {
+          "name": "first",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.876190662384033
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9111068248748779
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.106451511383057
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.6790406703948975
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.062711715698242
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.173354148864746
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.09780216217041
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.715467631816864
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.734694004058838
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.173967957496643
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.163265228271484
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7463505864143372
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.2524590492248535
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9809651970863342
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.101324558258057
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7046487331390381
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.144578456878662
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.898876428604126
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.535353660583496
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7024340033531189
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.876190662384033
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.8881298899650574
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.56930685043335
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.04697847366333
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.535714149475098
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0904563665390015
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.36453914642334
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.003190040588379
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.144578456878662
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.898876428604126
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 9.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.5789475440979
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9294084310531616
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7091571092605591
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.1529594361782074
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.12980490922927856
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9294084310531616
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7091571092605591
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9294084310531616
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7091571092605591
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.449999809265137
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.300000190734863
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.449999809265137
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.300000190734863
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.449999809265137
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.300000190734863
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0344512462615967
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.180532932281494
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.534724235534668
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.69146728515625
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9294084310531616
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.7091571092605591
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307576179504
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307329003963
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9294084310531616
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9484718441963196
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9294084310531616
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -0.37236982583999634
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.449999809265137
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307576179504
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 10.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.513733386993408
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 50.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 50.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 50.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 34.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9631578947368424
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.065038765397673
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.876190662384033
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 33.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 33.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 33.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 33.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 34.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 21.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "last",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.935208797454834
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.9053070545196533
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.5887904167175293
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.6563704013824463
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.069889783859253
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.725660562515259
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.1242668628692627
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.880713701248169
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.4468259811401367
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.832667350769043
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.849999904632568
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.849999904632568
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.935208797454834
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.5887904167175293
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 39.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.069889783859253
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.1242668628692627
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.4468259811401367
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 10.850000381469727
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2113289833068848
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.860236167907715
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.5968779921531677
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.8673473000526428
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.10259028524160385
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.15053032338619232
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.10259028524160385
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.15053032338619232
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.254582643508911
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2702808380126953
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.254582643508911
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2702808380126953
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.254582643508911
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2702808380126953
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 9.322783470153809
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.7674126625061035
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2113289833068848
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.860236167907715
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.298304796218872
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2983047988529988
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.2113289833068848
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.10259028524160385
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.6957914233207703
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.960709571838379
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 8.083333015441895
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.083333492279053
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.298304796218872
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 303.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 33.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -1.3830380975491388
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 50.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -1.3830380975491388
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 50.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -1.3830380975491388
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 50.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.852941176470588
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 34.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.682222544244563
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 40.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.1589205265045166
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 58.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 58.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 58.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 58.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.761728286743164
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 58.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.761728286743164
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 58.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.050000190734863
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.029411764705882
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.849999904632568
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "Number of observations (_N) was 0, now 60.\n\nTime variable: t, 1 to 60\n        Delta: 1 unit\n. set sortseed 5\n.     foreach list in \"m=r(N) n=_N\" \"a=id[3] b=id\" \"a=x[_N] b=(r(mean)+id[2])\" {\n 11.         tried statsby `list', by(g) clear: summarize x\n 12.         if \"`declared'\" == \"id\" tried rolling `list' if id > 5, window(20) stepsize(20) clear: summarize x\n 13.     }\n 14. }\n. preserve\n. foreach list in `\"\"_b\"\"' `\"\"_se\" \"_b\"\"' `\"\"_b[x] _se[x]\"\"' `\"\"_b[x]\" \"_se[x]\"\"' `\"\"r(mean) r(sd)\"\"' `\"m=\"r(mean)\" s = \"r(sd)\"\"' `\"\"m=r(mean) s=r(sd)\"\"' `\"m=(r(mean)) \"r(sd)\" k=r(N)\"' `\"\"t=_b[x]/_se[x]\" _b\"' \"_b[ ]\" `\"\"_b _se\"\"' `\"\"_b e(N)\"\"' `\"\"_b[ ]\"\"'\n>  `\"\"_b[x] - 1\" e(N)\"' `\"\"r(mean), r(sd)\"\"' {\n  2.     local command = cond(strpos(`\"`list'\"', \"r(mean)\"), \"summarize x\", \"regress y1 x\")\n  3.     tried statsby `list', by(g) clear: `command'\n  4.     tried rolling `list', window(20) stepsize(20) clear: `command'\n  5. }\n. foreach list in \"_b\" \"_b _se e(N)\" `\"\"_b[x] _se[x]\"\"' \"e(N) k=e(r2)\" \"\" \"k=e(r2)/2 e(N)\" {\n  2.     tried statsby \"regress y1 x\" `list', by(g) clear\n  3. }\n. tried statsby _b, clear: regress y1 x\n. foreach by in by(g) \"by(g o)\" \"\" {\n  2.     quietly regress y2 z in 1/50\n  3.     quietly statsby r(mean), `by' saving(groups, replace): summarize x\n  4.     quietly count if e(sample)\n  5.     frame post out (\"`r(by)' `e(depvar)'\") (r(N)) (_b[z])\n  6.     quietly statsby r(mean), `by' saving(groups, replace): summarize x\n  7.     frame post out (\"`r(by)' `e(depvar)'\") (r(N_groups)) (e(N))\n  8. }\n. foreach command in \"regress y1 x if t > 9\" \"regress y1 x [aw=_n]\" \"logit d x\" {\n  2.     capture gen d = mod(_n, 2)\n  3.     ereturn clear\n  4.     quietly statsby _b, by(g) saving(groups, replace): `command'\n  5.     quietly predict double fitted\n  6.     quietly summarize fitted if e(sample)\n  7.     frame post out (\"`command': `e(cmd)' `=e(N)'\") (r(N)) (r(mean))\n  8.     drop fitted\n  9.     quietly margins, dydx(x)\n 10.     matrix b = r(b)\n 11.     frame post out (\"margins\") (b[1,1]) (r(N))\n 12. }\n. tried statsby m=r(mean) a=id[1] in 5/40, by(g) clear total: summarize x\n. program ifonly, rclass\n  1.     syntax [if]\n  2.     summarize x `if' [aw=_n]\n  3.     return scalar m = r(mean)\n  4.     return scalar f = id[1]\n  5. end\n(statsby: summarize)\n(statsby: ifonly)\n(statsby: summarize)\n(statsby: ifonly)\n(statsby: summarize)\n(statsby: ifonly)\n. quietly bysort o (id): gen place = _n\n. gen N_obs = _n\n. foreach command in \"regress y2 x [aw=_n] if z > 3\" \"summarize x\" {\n  2.     preserve\n  3.     sort x id\n  4.     quietly regress y1 z if z > 5\n  5.     if strpos(\"`command'\", \"z > 3\") quietly replace g = .\n  6.     quietly statsby n=1, by(g) total saving(groups, replace): `command'\n  7.     quietly summarize z if e(sample)\n  8.     frame post out (\"sample of `command': `e(cmd)'\") (r(N)) (r(mean))\n  9.     restore\n 10. }\n. quietly replace g = .\n",
+    "output_files": {},
+    "completed": true
+  }
+}

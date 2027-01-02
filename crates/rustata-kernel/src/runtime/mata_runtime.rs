@@ -721,6 +721,8 @@ pub(crate) fn run_ado_mata(
 
     let saved_version = session.version().to_string();
     let saved_user_version = session.user_version().to_string();
+    let saved_rng = session.rng_setting();
+    let saved_own_dates = session.replace_own_dates(false);
     let saved_matastrict = session
         .data_glue_state()
         .settings
@@ -747,9 +749,11 @@ pub(crate) fn run_ado_mata(
     .map(|_| ());
 
     session.pop_ado_context();
-    session.pop_local_frame();
+    session.drop_local_frame();
     session.set_version(saved_version);
     session.set_user_version(saved_user_version);
+    session.select_rng(saved_rng);
+    session.replace_own_dates(saved_own_dates);
     session.set_else_skip(saved_else_skip);
     match saved_matastrict {
         Some(val) => {
@@ -2761,7 +2765,11 @@ fn run_vm(session: &mut StataSession, src: &str, opts: &RunOptions) -> Result<()
         .mata_may_change()
         .map_err(|err| MataError::host(1, err.to_string()))?;
     let bytes = crate::byte_text::text_to_bytes(src);
-    let parsed = rustata_mata::parser::parse_program_recovering(&*bytes);
+    let options = rustata_mata::parser::ParseOptions {
+        old_date: session.has_old_dates(),
+        ..Default::default()
+    };
+    let parsed = rustata_mata::parser::parse_program_recovering_with(&*bytes, options);
     let mut vm = MataVm::default();
     session.swap_mata_vm(&mut vm);
     preload_library_aggregates(session, &mut vm, &bytes);
@@ -2770,8 +2778,9 @@ fn run_vm(session: &mut StataSession, src: &str, opts: &RunOptions) -> Result<()
     result
 }
 
-/// Map a Mata error to a statement error: an unresolved function that a compiled library
-/// positively provides is `r(199)` (compiled libraries are not executed).
+/// Map a Mata error to a statement error: an unresolved function that a compiled library seems to
+/// provide is `r(199)` (compiled libraries are not executed). One that only might come from the
+/// library of the running program stays `r(3499)`, which programs test for, and the message says so.
 fn map_error(session: &StataSession, err: MataError) -> SessionError {
     match err {
         MataError::UnresolvedFunction(name) => match locate_mlib_provider(session, &name) {
@@ -2779,25 +2788,28 @@ fn map_error(session: &StataSession, err: MataError) -> SessionError {
                 MataError::UnsupportedBinaryMlib(format!("{} (providing {name}())", lib.display()))
                     .into()
             }
-            None => MataError::UnresolvedFunction(name).into(),
+            None => match library_beside(session, |package, program| {
+                package == program || is_function_of(&name, package)
+            }) {
+                Some(lib) => {
+                    let message = format!(
+                        "{name}() not found; Rustata does not run the compiled Mata library {}",
+                        lib.display()
+                    );
+                    SessionError::runtime(3499, message)
+                }
+                None => MataError::UnresolvedFunction(name).into(),
+            },
         },
         err => err.into(),
     }
 }
 
-/// A compiled Mata library that positively provides the unresolved function `name`: a
-/// `<name>.mo` object file on the ado path (directory or letter subdirectory), or, for code
-/// running in an `.ado` file, an `.mlib` library shipped beside that file (its directory, the
-/// parent directory, or the `l/` subdirectory of either) whose bytes name the function (the
-/// name as a whole identifier). An `.mlib` that does not mention `name` is no evidence, so the
-/// function stays unresolved (`r(3499)`).
-///
-/// The trusted root of every `.mlib` read is the ado-path entry the `.ado` file lies in (never
-/// a candidate's own parent): candidate directories are walked from that entry's descriptor
-/// one `O_NOFOLLOW | O_DIRECTORY` component at a time, so a symlinked `l/` (or letter
-/// directory) is refused before anything below it is listed or read, and candidates outside the
-/// entry are never opened. Libraries inside a StataCorp installation directory are never
-/// opened.
+/// The compiled Mata library that seems to provide the unresolved function `name`: a `<name>.mo`
+/// object file on the ado path (directory or letter subdirectory), or the library `lfoo.mlib` beside
+/// the calling program if the function is `foo` or begins with `foo_`. What a compiled library holds
+/// is never looked at, so only its name tells. A function that a readable file beside the program
+/// defines is only not loaded yet: programs test for that with r(3499).
 fn locate_mlib_provider(session: &StataSession, name: &str) -> Option<PathBuf> {
     let mo = format!("{name}.mo");
     if is_mata_name(name) {
@@ -2808,44 +2820,133 @@ fn locate_mlib_provider(session: &StataSession, name: &str) -> Option<PathBuf> {
             }
         }
     }
-    let ado = PathBuf::from(session.current_ado_file()?);
-    let (entry, rel_dir) = ado_path_entry(session, ado.parent()?)?;
-    let mut dirs = vec![rel_dir.clone(), rel_dir.join("l")];
-    if let Some(parent) = rel_dir.parent() {
-        dirs.push(parent.to_path_buf());
-        dirs.push(parent.join("l"));
-    }
-    for rel in dirs {
-        let Ok(dir) = entry.walk(&rel, &crate::runtime::ado_loader::clean_room_dir_check) else {
+    library_beside(session, |package, _| is_function_of(name, package))
+        .filter(|_| !is_defined_beside(session, name))
+}
+
+/// Whether a do-file, `.ado` or `.mata` file in the folder of the running `.ado` file, or in those
+/// of its libraries, defines the Mata function `name`. The running file is read first, then files
+/// whose names begin like the function.
+fn is_defined_beside(session: &StataSession, name: &str) -> bool {
+    let Some(ado) = session.current_ado_file().map(PathBuf::from) else {
+        return false;
+    };
+    let Some((entry, rel)) = ado.parent().and_then(|dir| ado_path_entry(session, dir)) else {
+        return false;
+    };
+    let start = name.split('_').next().unwrap_or_default();
+    let start = start.to_ascii_lowercase();
+    let mut files = Vec::new();
+    let folders = [rel.as_path(), Path::new(""), Path::new("l")].map(Path::to_path_buf);
+    for folder in BTreeSet::from(folders) {
+        let Ok(dir) = entry.walk(&folder, &clean_room_dir_check) else {
             continue;
         };
-        let listing = dir
-            .real_path()
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| dir.display().to_path_buf());
-        let Ok(entries) = std::fs::read_dir(&listing) else {
-            continue;
-        };
-        let mut libs: Vec<String> = entries
-            .flatten()
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|file| {
-                Path::new(file)
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("mlib"))
-            })
-            .collect();
-        libs.sort();
-        for lib in libs {
-            if read_mlib_checked(session, &dir, &lib).is_some_and(|bytes| {
-                !bytes.starts_with(LIBRARY_MAGIC.as_bytes()) && mentions_identifier(&bytes, name)
-            }) {
-                return Some(dir.display().join(lib));
+        let dir = Arc::new(dir);
+        for file in directory_entries(&dir) {
+            let ext = file.rsplit_once('.').map(|(_, ext)| ext);
+            if matches!(ext, Some("ado" | "do" | "mata")) {
+                let is_running = folder == rel && ado.file_name().is_some_and(|ado| *ado == *file);
+                let file_start = file.to_ascii_lowercase();
+                let is_alike = [Some(file_start.as_str()), file_start.strip_prefix('l')]
+                    .iter()
+                    .flatten()
+                    .any(|file| file.starts_with(&start));
+                files.push((!is_running, !is_alike, file, Arc::clone(&dir)));
             }
         }
     }
-    None
+    files.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
+    let mut budget = MAX_SOURCE_LIBRARY_BYTES;
+    files.iter().any(|(_, _, file, dir)| {
+        let Some(bytes) = read_companion_source_file(session, dir, file, budget) else {
+            return false;
+        };
+        budget -= bytes.len();
+        defines_function(&String::from_utf8_lossy(&bytes), name)
+    })
+}
+
+/// Whether the source `text` of a do-file, `.ado` or `.mata` file defines the Mata function `name`.
+fn defines_function(text: &str, name: &str) -> bool {
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    let types = "void real complex numeric string transmorphic pointer struct class function \
+                 scalar vector rowvector colvector matrix static";
+    // Cheap, for files with many calls: a type or `function` stands before the name.
+    // Nor is a call in `real scalar y = f(x)` a definition.
+    let is_named = |line: &str, is_bare: bool| {
+        line.match_indices(name).any(|(at, _)| {
+            let before = line[..at].trim_start();
+            let before = before.strip_prefix("mata").unwrap_or(before);
+            let first = before
+                .trim_start_matches([' ', '\t', ':'])
+                .split(|c| !in_name(c))
+                .next();
+            !(before.ends_with(in_name) || is_bare && before.contains('='))
+                && types.split_whitespace().any(|known| Some(known) == first)
+                && line[at + name.len()..].trim_start().starts_with('(')
+        })
+    };
+    if !text.lines().any(|line| is_named(line, false)) {
+        return false;
+    }
+    let mut in_comment = false;
+    let lines = text.lines();
+    let lines: Vec<String> = lines
+        .map(|line| strip_stata_outer_comments(line, &mut in_comment))
+        .collect();
+    lines.iter().enumerate().any(|(at, line)| {
+        if !is_named(line, true) {
+            return false;
+        }
+        // From here to the end of the block, as Mata reads it.
+        let first = line.trim_start();
+        let behind = first.strip_prefix("mata").map(str::trim_start);
+        let first = behind.and_then(|rest| rest.strip_prefix(':')).unwrap_or(first);
+        let block = lines[at + 1..].iter().map(String::as_str);
+        let block = block.take_while(|line| line.trim() != "end").take(2_000);
+        let source = std::iter::once(first).chain(block).collect::<Vec<_>>();
+        let source = source.join("\n");
+        let parsed = rustata_mata::parser::parse_program_recovering(source.as_bytes());
+        let found = parsed.program.items.first();
+        found.is_some_and(|item| {
+            matches!(&item.kind, ItemKind::Function(def) if def.class.is_none() && def.name.name == name)
+        })
+    })
+}
+
+/// Whether the name of `function` begins with the name of `package` (in lowercase).
+fn is_function_of(function: &str, package: &str) -> bool {
+    let function = function.to_ascii_lowercase();
+    let rest = function.strip_prefix(package);
+    package.len() > 2 && rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+}
+
+/// For code running in an `.ado` file, the first compiled library `l<package>.mlib` of the same
+/// ado-path entry for which `belongs(package, program)` holds, both in lowercase. Only the libraries
+/// that Mata searches count (see [`build_index`]): not those of a folder that joined the ado path
+/// later, as in Stata, nor one whose package has readable sources.
+fn library_beside(session: &StataSession, belongs: impl Fn(&str, &str) -> bool) -> Option<PathBuf> {
+    let ado = PathBuf::from(session.current_ado_file()?);
+    let program = ado.file_stem()?.to_str()?.to_ascii_lowercase();
+    let (entry, _) = ado_path_entry(session, ado.parent()?)?;
+    let nested = entry.walk(Path::new("l"), &clean_room_dir_check).ok();
+    let dirs: Vec<WalkedDir> = std::iter::once(entry).chain(nested).collect();
+    let index = library_index(session);
+    let found = index.opaque.iter().find(|library| {
+        let name = library.name.to_ascii_lowercase();
+        let source = format!("{name}.{SOURCE_LIBRARY_EXT}");
+        belongs(&name[1..], &program)
+            && dirs.iter().any(|dir| walked_dir_key(dir) == library.dir)
+            && !index
+                .names
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(&name))
+            && !dirs
+                .iter()
+                .any(|dir| directory_entries(dir).contains(&source))
+    });
+    found.map(|library| library.file.clone())
 }
 
 /// The opened ado-path entry holding directory `dir` (the most specific one when entries nest)
@@ -2867,44 +2968,6 @@ fn ado_path_entry(
         })
         .max_by_key(|(depth, _, _)| *depth)
         .map(|(_, entry, rel)| (entry, rel))
-}
-
-/// The bytes of `.mlib` candidate `file` in `dir`, a directory walked from its ado-path entry
-/// (see [`locate_mlib_provider`]). Under a restricted execution policy the file must be an
-/// admitted source beneath the policy root; otherwise it is opened `O_NOFOLLOW` from `dir`'s
-/// descriptor, so a symlinked or non-regular candidate is refused, and the opened descriptor
-/// must pass the clean-room check (nothing inside a StataCorp installation directory) before
-/// any byte is read. `None` when refused.
-fn read_mlib_checked(
-    session: &StataSession,
-    dir: &crate::runtime::ado_loader::safe_open::WalkedDir,
-    file: &str,
-) -> Option<Vec<u8>> {
-    use std::io::Read as _;
-    if let Some(policy) = session.execution_policy() {
-        return policy.read_admitted(&dir.display().join(file)).ok();
-    }
-    let (mut opened, _) = dir
-        .open_file(file, &crate::runtime::ado_loader::clean_room_source_check)
-        .ok()?;
-    let mut bytes = Vec::new();
-    opened.read_to_end(&mut bytes).ok()?;
-    Some(bytes)
-}
-
-/// `true` when `bytes` contain `name` delimited by non-identifier bytes on both sides.
-fn mentions_identifier(bytes: &[u8], name: &str) -> bool {
-    let needle = name.as_bytes();
-    if needle.is_empty() || bytes.len() < needle.len() {
-        return false;
-    }
-    let is_ident = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    (0..=bytes.len() - needle.len()).any(|start| {
-        let end = start + needle.len();
-        &bytes[start..end] == needle
-            && (start == 0 || !is_ident(bytes[start - 1]))
-            && (end == bytes.len() || !is_ident(bytes[end]))
-    })
 }
 
 // =============================================================================================
@@ -3131,7 +3194,15 @@ pub(crate) struct LibraryIndex {
     /// further back does not count at all.
     names: BTreeSet<String>,
     /// Compiled libraries without usable sources. They hide other compiled ones of their name.
-    opaque: BTreeSet<String>,
+    opaque: Vec<OpaqueLibrary>,
+}
+
+#[derive(Debug)]
+struct OpaqueLibrary {
+    name: String,
+    /// The real path of its folder.
+    dir: PathBuf,
+    file: PathBuf,
 }
 
 impl LibraryIndex {
@@ -3140,10 +3211,20 @@ impl LibraryIndex {
         &mut self,
         session: &StataSession,
         root: &WalkedDir,
-        file: PathBuf,
+        dir: &WalkedDir,
         lib_name: &str,
     ) {
-        if lib_name.len() < 2 || self.opaque.contains(lib_name) {
+        if lib_name.len() < 2 {
+            return;
+        }
+        let file = dir.display().join(format!("{lib_name}.mlib"));
+        let opaque = OpaqueLibrary {
+            name: lib_name.to_string(),
+            dir: walked_dir_key(dir),
+            file: file.clone(),
+        };
+        if self.opaque.iter().any(|library| library.name == lib_name) {
+            self.opaque.push(opaque);
             return;
         }
         let sources = collect_stale_companion_sources(session, root, &lib_name[1..]);
@@ -3158,7 +3239,7 @@ impl LibraryIndex {
         }
         match builds[&file].1.clone() {
             Some(library) => self.add_library(library, file, None),
-            None => _ = self.opaque.insert(lib_name.to_string()),
+            None => self.opaque.push(opaque),
         }
     }
 
@@ -3542,8 +3623,7 @@ fn build_index(session: &StataSession) -> LibraryIndex {
                 let read = read_library(session, dir, file);
                 if let LibraryRead::Opaque(_) = read {
                     if !files.contains(&format!("{stem}.{SOURCE_LIBRARY_EXT}")) {
-                        let path = dir.display().join(file);
-                        index.add_compiled_library(session, &root, path, stem);
+                        index.add_compiled_library(session, &root, dir, stem);
                     }
                 } else if let LibraryRead::Source(lib) = read
                     && lib.kind == "mlib"
@@ -8863,15 +8943,11 @@ mod tests {
     }
 
     #[test]
-    fn mlib_evidence_needs_the_function_name_as_a_whole_identifier() {
-        assert!(mentions_identifier(b"\0\0aie72_lib_fn\0", "aie72_lib_fn"));
-        assert!(mentions_identifier(b"aie72_lib_fn", "aie72_lib_fn"));
-        assert!(mentions_identifier(b"x aie72_lib_fn()", "aie72_lib_fn"));
-        assert!(!mentions_identifier(b"", "aie72_lib_fn"));
-        assert!(!mentions_identifier(b"placeholder", "aie72_lib_fn"));
-        assert!(!mentions_identifier(b"xaie72_lib_fn", "aie72_lib_fn"));
-        assert!(!mentions_identifier(b"aie72_lib_fn2", "aie72_lib_fn"));
-        assert!(!mentions_identifier(b"aie72_lib_fn", ""));
+    fn functions_belong_to_the_package_that_begins_their_name() {
+        assert!(is_function_of("shp_area", "shp") && is_function_of("SHP", "shp"));
+        for (function, package) in [("shp_area", "sh"), ("shparea", "shp"), ("a_b", "a")] {
+            assert!(!is_function_of(function, package), "{function} {package}");
+        }
     }
 
     /// `.mlib` evidence is read only through the checked reader: a symlinked or non-regular
@@ -8883,33 +8959,42 @@ mod tests {
         use crate::runtime::ado_loader::clean_room_dir_check;
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
-        let ado_dir = root.path().join("pkg");
+        let ado_dir = root.path().join("l");
         std::fs::create_dir(&ado_dir).unwrap();
         std::fs::write(ado_dir.join("caller.ado"), "program define caller\nend\n").unwrap();
         let target = outside.path().join("real.mlib");
         std::fs::write(&target, b"\0aie72_sym_fn\0").unwrap();
-        std::os::unix::fs::symlink(&target, ado_dir.join("linked.mlib")).unwrap();
-        let _socket = std::os::unix::net::UnixListener::bind(ado_dir.join("sock.mlib")).unwrap();
+        std::os::unix::fs::symlink(&target, ado_dir.join("laie72.mlib")).unwrap();
+        let _socket =
+            std::os::unix::net::UnixListener::bind(ado_dir.join("laie72_sym.mlib")).unwrap();
         let mut session = session_in(root.path());
         // `.ado` provenance records the file's real path.
         let real_ado_dir = std::fs::canonicalize(&ado_dir).unwrap();
         let ado = real_ado_dir.join("caller.ado").display().to_string();
         session.push_ado_context(Some(ado));
         let (entry, rel) = ado_path_entry(&session, &real_ado_dir).unwrap();
-        assert_eq!(rel, Path::new("pkg"));
+        assert_eq!(rel, Path::new("l"));
         let dir = entry.walk(&rel, &clean_room_dir_check).unwrap();
-        assert_eq!(read_mlib_checked(&session, &dir, "linked.mlib"), None);
-        assert_eq!(read_mlib_checked(&session, &dir, "sock.mlib"), None);
+        for refused in ["laie72.mlib", "laie72_sym.mlib"] {
+            let read = read_library(&session, &dir, refused);
+            assert!(matches!(read, LibraryRead::Refused), "{refused}");
+        }
         assert_eq!(locate_mlib_provider(&session, "aie72_sym_fn"), None);
-        std::fs::write(ado_dir.join("plain.mlib"), b"\0aie72_sym_fn\0").unwrap();
-        assert_eq!(
-            read_mlib_checked(&session, &dir, "plain.mlib").as_deref(),
-            Some(&b"\0aie72_sym_fn\0"[..])
-        );
+        std::fs::remove_file(ado_dir.join("laie72.mlib")).unwrap();
+        std::fs::write(ado_dir.join("laie72.mlib"), b"\0aie72_sym_fn\0").unwrap();
+        // A library counts from the next index on, whatever the case of its name.
+        assert_eq!(locate_mlib_provider(&session, "aie72_sym_fn"), None);
+        session.mata_libraries_mut().invalidate_index();
+        assert!(locate_mlib_provider(&session, "AIE72_sym_fn").is_some());
         assert_eq!(
             locate_mlib_provider(&session, "aie72_sym_fn"),
-            Some(dir.display().join("plain.mlib"))
+            Some(dir.display().join("laie72.mlib"))
         );
+        // A function that a readable file of the folder defines is only not loaded yet.
+        let source = "mata:\nreal scalar aie72_sym_fn(real scalar x) return(x)\nend\n";
+        std::fs::write(ado_dir.join("caller.mata"), source).unwrap();
+        assert_eq!(locate_mlib_provider(&session, "aie72_sym_fn"), None);
+        assert!(locate_mlib_provider(&session, "aie72_sym").is_some());
         // A directory below a folder holding a Stata executable is clean-room denied, both as a
         // walked directory and as the real path of an opened file.
         let install = root.path().join("stata19");
@@ -8923,7 +9008,8 @@ mod tests {
         let mine = Path::new("stata19/ado/mine");
         assert!(entry.walk(mine, &clean_room_dir_check).is_err());
         let unchecked = entry.walk(mine, &|_| Ok(())).unwrap();
-        assert_eq!(read_mlib_checked(&session, &unchecked, "x.mlib"), None);
+        let read = read_library(&session, &unchecked, "x.mlib");
+        assert!(matches!(read, LibraryRead::Refused));
         session.pop_ado_context();
     }
 
@@ -8944,9 +9030,9 @@ mod tests {
         std::fs::create_dir_all(&entry_dir).unwrap();
         std::fs::create_dir_all(&escape).unwrap();
         std::fs::write(entry_dir.join("caller.ado"), "program define caller\nend\n").unwrap();
-        std::fs::write(escape.join("lesc.mlib"), b"\0aie72_escape_fn\0").unwrap();
+        std::fs::write(escape.join("laie72.mlib"), b"\0aie72_escape_fn\0").unwrap();
         // A library in the entry's parent: outside the entry, never evidence.
-        std::fs::write(tree.path().join("lparent.mlib"), b"\0aie72_parent_fn\0").unwrap();
+        std::fs::write(tree.path().join("laie72.mlib"), b"\0aie72_parent_fn\0").unwrap();
         std::os::unix::fs::symlink(&escape, entry_dir.join("l")).unwrap();
         let mut session = session_in(wd.path());
         let real_entry = std::fs::canonicalize(&entry_dir).unwrap();
@@ -8973,14 +9059,24 @@ mod tests {
         std::fs::remove_file(entry_dir.join("l")).unwrap();
         std::fs::create_dir(entry_dir.join("l")).unwrap();
         std::fs::copy(
-            escape.join("lesc.mlib"),
-            entry_dir.join("l").join("lesc.mlib"),
+            escape.join("laie72.mlib"),
+            entry_dir.join("l").join("laie72.mlib"),
         )
         .unwrap();
+        session.mata_libraries_mut().invalidate_index();
         assert_eq!(
             locate_mlib_provider(&session, "aie72_escape_fn"),
-            Some(entry.display().join("l").join("lesc.mlib"))
+            Some(entry.display().join("l").join("laie72.mlib"))
         );
+
+        // Loaded from the readable source of its package, it lacks what the source lacks.
+        std::fs::write(
+            entry_dir.join("aie72.mata"),
+            "mata:\nvoid aie72_ok() {}\nend\n",
+        )
+        .unwrap();
+        session.mata_libraries_mut().invalidate_index();
+        assert_eq!(locate_mlib_provider(&session, "aie72_escape_fn"), None);
         session.pop_ado_context();
     }
 
@@ -8994,6 +9090,36 @@ mod tests {
         match session.scalar(name) {
             Some(crate::session::StataScalar::Float(v)) => Some(*v),
             _ => None,
+        }
+    }
+
+    #[test]
+    fn definitions_of_a_function_are_told_from_calls() {
+        for text in [
+            "real scalar f(real scalar x) return(x)",
+            "mata:\nvoid f(\n  real scalar x)\n{\n}\nend",
+            "mata : real scalar f(x) return(x)",
+            "function f (x) return(x)",
+            "  pointer(real scalar) scalar f()\n{\n  return(&1)\n}",
+            "void f(x) { // a note\n}",
+            "real /* y = 1 */ scalar f(x) return(x)",
+            "program p\n  mata: f(1)\nend\nmata:\nreal f(x) return(x)\nend",
+        ] {
+            assert!(defines_function(text, "f"), "{text}");
+        }
+        for text in [
+            "f(x)",
+            "f(x) {\n}",
+            "x = f(1)\n{\n}",
+            "real scalar ff(x) return(x)",
+            "return f(x)",
+            "void g(f) f(1)",
+            "if (f(x)) {\n}",
+            "real scalar b; f(b)",
+            "real scalar y = f(x)",
+            "/*\nreal scalar f(x) return(x)\n*/",
+        ] {
+            assert!(!defines_function(text, "f"), "{text}");
         }
     }
 
@@ -10731,6 +10857,32 @@ exit
             .eval("demo_badopt")
             .expect_err("uppercase ADOPATH must fail r(198)");
         assert_eq!(err_opt.rc(), 198, "{err_opt}");
+    }
+
+    /// Black-box Stata 19.5: a file that is loaded for a command reads dates by its own version,
+    /// also when Rustata has a command of that name with a rule of its own. The first call is the
+    /// one that loads it.
+    #[test]
+    fn ado_file_reads_dates_by_its_own_version() {
+        let file = "version 9
+mata: real scalar in_file() return(date(\"3/2/1999\", \"mdy\"))
+program define binscatter
+    version 9
+    scalar inside = date(\"3/2/1999\", \"mdy\")
+    mata: st_numscalar(\"compiled\", in_file())
+end
+";
+        for version in ["9", "19"] {
+            let work = tempfile::tempdir().unwrap();
+            std::fs::write(work.path().join("binscatter.ado"), file).unwrap();
+            let mut session = StataSession::new(work.path());
+            for _ in 0..2 {
+                let call = format!("version {version}: binscatter");
+                session.eval(&call).unwrap();
+                let check = "assert inside == 14305 & compiled == 14305";
+                session.eval(check).expect(&call);
+            }
+        }
     }
 
     #[cfg(unix)]

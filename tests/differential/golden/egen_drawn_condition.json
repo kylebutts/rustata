@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "case_id": "egen_drawn_condition",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {
+      "scalar(next0)": {
+        "kind": "float",
+        "value": 0.5080550933981577
+      },
+      "scalar(next1)": {
+        "kind": "float",
+        "value": 0.7638574358189018
+      },
+      "scalar(next10)": {
+        "kind": "float",
+        "value": 0.5526695337629693
+      },
+      "scalar(next11)": {
+        "kind": "float",
+        "value": 0.5873505833978317
+      },
+      "scalar(next12)": {
+        "kind": "float",
+        "value": 0.5630038699874363
+      },
+      "scalar(next13)": {
+        "kind": "float",
+        "value": 0.5797032912038175
+      },
+      "scalar(next14)": {
+        "kind": "float",
+        "value": 0.002141844915397262
+      },
+      "scalar(next15)": {
+        "kind": "float",
+        "value": 0.9992483362366723
+      },
+      "scalar(next16)": {
+        "kind": "float",
+        "value": 0.8137806758423164
+      },
+      "scalar(next17)": {
+        "kind": "float",
+        "value": 0.21278154940441907
+      },
+      "scalar(next18)": {
+        "kind": "float",
+        "value": 0.38577820935672025
+      },
+      "scalar(next19)": {
+        "kind": "float",
+        "value": 0.3306992583635905
+      },
+      "scalar(next2)": {
+        "kind": "float",
+        "value": 0.9190439081986125
+      },
+      "scalar(next20)": {
+        "kind": "float",
+        "value": 0.4065676366228609
+      },
+      "scalar(next21)": {
+        "kind": "float",
+        "value": 0.44920038260729045
+      },
+      "scalar(next22)": {
+        "kind": "float",
+        "value": 0.03380784226812639
+      },
+      "scalar(next23)": {
+        "kind": "float",
+        "value": 0.8835207828079975
+      },
+      "scalar(next3)": {
+        "kind": "float",
+        "value": 0.8084406526934053
+      },
+      "scalar(next4)": {
+        "kind": "float",
+        "value": 0.6971727165991585
+      },
+      "scalar(next5)": {
+        "kind": "float",
+        "value": 0.12515377506310343
+      },
+      "scalar(next6)": {
+        "kind": "float",
+        "value": 0.4203227904770811
+      },
+      "scalar(next7)": {
+        "kind": "float",
+        "value": 0.3991694592686673
+      },
+      "scalar(next8)": {
+        "kind": "float",
+        "value": 0.7254042713056382
+      },
+      "scalar(next9)": {
+        "kind": "float",
+        "value": 0.46829132129283935
+      },
+      "scalar(rows0)": {
+        "kind": "float",
+        "value": -1118.985591873681
+      },
+      "scalar(rows1)": {
+        "kind": "float",
+        "value": -782.3354554879584
+      },
+      "scalar(rows10)": {
+        "kind": "float",
+        "value": -2237.627012578024
+      },
+      "scalar(rows11)": {
+        "kind": "float",
+        "value": -1792.2341264220975
+      },
+      "scalar(rows12)": {
+        "kind": "float",
+        "value": -1713.061497349774
+      },
+      "scalar(rows13)": {
+        "kind": "float",
+        "value": -1952.7985499519345
+      },
+      "scalar(rows14)": {
+        "kind": "float",
+        "value": -3632.05925681236
+      },
+      "scalar(rows15)": {
+        "kind": "float",
+        "value": -2676.1625977118256
+      },
+      "scalar(rows16)": {
+        "kind": "float",
+        "value": -2046.8409768169886
+      },
+      "scalar(rows17)": {
+        "kind": "float",
+        "value": -2511.8805918375047
+      },
+      "scalar(rows18)": {
+        "kind": "float",
+        "value": -2795.4615195774127
+      },
+      "scalar(rows19)": {
+        "kind": "float",
+        "value": -1625.9864577187761
+      },
+      "scalar(rows2)": {
+        "kind": "float",
+        "value": -1768.0979603485941
+      },
+      "scalar(rows20)": {
+        "kind": "float",
+        "value": -2024.3746985298314
+      },
+      "scalar(rows21)": {
+        "kind": "float",
+        "value": -876.060023994825
+      },
+      "scalar(rows22)": {
+        "kind": "float",
+        "value": -1374.1839495498202
+      },
+      "scalar(rows23)": {
+        "kind": "float",
+        "value": -1194.5445872389953
+      },
+      "scalar(rows3)": {
+        "kind": "float",
+        "value": -1345.2954760315858
+      },
+      "scalar(rows4)": {
+        "kind": "float",
+        "value": -293.77873515752583
+      },
+      "scalar(rows5)": {
+        "kind": "float",
+        "value": -2080.9041193426538
+      },
+      "scalar(rows6)": {
+        "kind": "float",
+        "value": 217.0845091508575
+      },
+      "scalar(rows7)": {
+        "kind": "float",
+        "value": -108.53500051782036
+      },
+      "scalar(rows8)": {
+        "kind": "float",
+        "value": -2265.0638593097815
+      },
+      "scalar(rows9)": {
+        "kind": "float",
+        "value": -3295.4954409818884
+      }
+    },
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 26,
+      "variables": [
+        {
+          "name": "id",
+          "storage_type": {
+            "kind": "byte"
+          },
+          "label": null,
+          "display_format": "%8.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 4.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 8.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 9.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 10.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 12.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 13.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 14.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 15.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 16.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 17.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 18.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 19.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 20.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 21.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 22.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 24.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 25.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 26.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "(1 real change made)\n(2 real changes made, 2 to missing)\n(5 real changes made, 5 to missing)\n(6 missing values generated)\n(4 missing values generated)\n(14 missing values generated)\n(7 missing values generated)\n(4 missing values generated)\n(13 missing values generated)\n(1 missing value generated)\n(3 missing values generated)\n(12 missing values generated)\n(16 missing values generated)\n(7 missing values generated)\n(7 missing values generated)\n(10 missing values generated)\n(8 missing values generated)\n(12 missing values generated)\n(12 missing values generated)\n(7 missing values generated)\n(11 missing values generated)\n(12 missing values generated)\n(8 missing values generated)\n(11 missing values generated)\n(12 missing values generated)\n(9 missing values generated)\n(8 missing values generated)\n",
+    "output_files": {},
+    "completed": true
+  }
+}

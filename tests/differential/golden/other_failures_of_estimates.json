@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "case_id": "other_failures_of_estimates",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 24,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "1"
+            },
+            {
+              "kind": "str",
+              "value": "2"
+            },
+            {
+              "kind": "str",
+              "value": "3"
+            },
+            {
+              "kind": "str",
+              "value": "4"
+            },
+            {
+              "kind": "str",
+              "value": "5"
+            },
+            {
+              "kind": "str",
+              "value": "6"
+            },
+            {
+              "kind": "str",
+              "value": "7"
+            },
+            {
+              "kind": "str",
+              "value": "8"
+            },
+            {
+              "kind": "str",
+              "value": "9"
+            },
+            {
+              "kind": "str",
+              "value": "10"
+            },
+            {
+              "kind": "str",
+              "value": "11"
+            },
+            {
+              "kind": "str",
+              "value": "12"
+            },
+            {
+              "kind": "str",
+              "value": "13"
+            },
+            {
+              "kind": "str",
+              "value": "14"
+            },
+            {
+              "kind": "str",
+              "value": "15"
+            },
+            {
+              "kind": "str",
+              "value": "16"
+            },
+            {
+              "kind": "str",
+              "value": "drop _est_first"
+            },
+            {
+              "kind": "str",
+              "value": "variable"
+            },
+            {
+              "kind": "str",
+              "value": "drop _est_first | generate str1 _est_first = string(mod(_n, 2))"
+            },
+            {
+              "kind": "str",
+              "value": "variable"
+            },
+            {
+              "kind": "str",
+              "value": "replace _est_first = . in 3"
+            },
+            {
+              "kind": "str",
+              "value": "variable"
+            },
+            {
+              "kind": "str",
+              "value": "replace _est_first = 0 in 1/9"
+            },
+            {
+              "kind": "str",
+              "value": "variable"
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "602 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "603 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r: N Var max mean min sd sum sum_w 60 6.03333 all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "198 e: regress y 45  1 b: 2.06462 n: 45 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60 first 1 b: 1.95179 n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60 first 1 b: 1.95179 n: 0 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "111"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60 first 1 b: 1.95179 n: 59 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            },
+            {
+              "kind": "str",
+              "value": "0 e: regress y 60 first 1 b: 1.95179 n: 51 r:  . . all: first"
+            },
+            {
+              "kind": "str",
+              "value": "0"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "(file made_up.txt not found)\n  2.     fitted\n  3.     local ++k\n  4.     see `\"`step'\"' \"`k'\"\n  5. }\n. foreach change in \"drop _est_first\" \"drop _est_first | generate str1 _est_first = string(mod(_n, 2))\" \"replace _est_first = . in 3\" \"replace _est_first = 0 in 1/9\" {\n  2.     fitted\n  3.     tokenize `\"`change'\"', parse(\"|\")\n  4.     quietly `1'\n  5.     if `\"`3'\"' != \"\" quietly `3'\n  6.     see \"estimates restore first\" \"`change'\"\n  7.     capture confirm variable _est_first\n  8.     post $all (\"variable\") (\"`=_rc'\")\n  9. }\n",
+    "output_files": {},
+    "completed": true
+  }
+}

@@ -495,4 +495,61 @@ test.describe("Browser WASM Playground (real Web Worker +simd128)", () => {
     await expect(heading).toBeInViewport();
     await fillPane();
   });
+
+  for (const width of [1440, 390]) {
+    test(`says in plain words that the engine crashed, and goes on, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${baseUrl}/?mode=wasm`);
+      await expect(page.getByTestId(TESTIDS.wasmImportButton)).toBeEnabled({ timeout: 30_000 });
+      const entries = page.getByTestId(TESTIDS.streamEntry);
+      const run = async (code: string, status: string) => {
+        const before = await entries.count();
+        await page.getByTestId(TESTIDS.commandInput).fill(code);
+        await page.getByTestId(TESTIDS.commandInput).press("Enter");
+        await expect(entries).toHaveCount(before + 1);
+        await expect(entries.last()).toHaveAttribute("data-status", status, { timeout: 30_000 });
+        return entries.last();
+      };
+      await run("set obs 1000", "ok");
+      await run("generate x = _n", "ok");
+      await run("regress x", "ok");
+      // Columns of 4 GB and more: the engine gets no memory for them and traps, without using any.
+      const crashed = await run('display "before" \n set obs 1000000000', "error");
+
+      const banner = page.getByTestId(TESTIDS.errorBanner);
+      await expect(banner).toHaveAttribute("role", "alert");
+      await expect(banner).toContainText("it ran out of memory (it can use 4 GB at most)");
+      await expect(banner).toContainText("are back as they were before the command.");
+      await expect(crashed).toContainText("The browser engine stopped while running this command.");
+      await expect(page.locator("body")).not.toContainText("unreachable");
+      // Above the results, not over them.
+      const box = (await banner.boundingBox())!;
+      const command = (await page.getByTestId(TESTIDS.commandInput).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThan(command.y);
+      await expect(crashed).toBeInViewport();
+
+      const next = await run('display "BACK=" _N "_" e(N) "_" c(k)', "ok");
+      await expect(next).toContainText("BACK=1000_1000_1");
+      await expect(banner).toHaveCount(0);
+
+      if (width < 1440) return;
+      // No crash: a cancelled command, and a file with the name of one.
+      await page.getByTestId(TESTIDS.commandInput).fill("sleep 30000");
+      await page.getByTestId(TESTIDS.commandInput).press("Enter");
+      await page.getByTestId(TESTIDS.cancelButton).click();
+      await expect(entries.last()).toHaveAttribute("data-status", "cancelled", { timeout: 15_000 });
+      await run("program define hello \n display 1 \n end", "ok");
+      await page.getByTestId(TESTIDS.wasmFileInput).setInputFiles({
+        name: "unreachable.xlsx",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("no workbook"),
+      });
+      await expect(entries.last()).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+      await expect(banner).toContainText("could not be read");
+      // Programs do not survive a restart: there was none.
+      await run("hello", "ok");
+    });
+  }
 });

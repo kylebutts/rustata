@@ -1849,6 +1849,7 @@ pub(super) fn exec_graph_box(
     for ((panel_id, panel_boxes), d) in summaries.iter().zip(&drawn) {
         // The boxes come first: the keys of the legend count layers.
         let (mut boxes, mut marks) = (Vec::new(), Vec::new());
+        let mut symbols = Vec::new();
         for (j, series_boxes) in panel_boxes.iter().enumerate().take(n_series) {
             let slot = (j % SERIES_PALETTE.len()) as u8;
             // A box is drawn with lines, which have the color of its outline.
@@ -1913,11 +1914,18 @@ pub(super) fn exec_graph_box(
                     style: LayerStyle::default(),
                     palette_slot: Some(slot),
                 };
-                colors[1].of(j + 1).paint(0, &mut outsides, "", false, 1.0);
+                let look = colors[1].of(j + 1);
+                let symbol = look.symbol();
+                look.paint(0, &mut outsides, &symbol, false, 1.0);
+                symbols.push((marks.len(), symbol));
                 marks.push(outsides);
             }
         }
+        let first = spec.layers.len() + boxes.len();
         spec.layers.extend(boxes.into_iter().chain(marks));
+        for (k, symbol) in symbols {
+            set_symbol(&mut spec, first + k, &symbol);
+        }
     }
 
     let (legend, legend_order) = resolve_legend(&gopts.legend, &labels);

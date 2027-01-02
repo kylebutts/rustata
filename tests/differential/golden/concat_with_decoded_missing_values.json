@@ -1,0 +1,1036 @@
+{
+  "schema_version": 1,
+  "case_id": "concat_with_decoded_missing_values",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 9,
+      "variables": [
+        {
+          "name": "x",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%13.0g",
+          "value_label_name": "accents",
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".a"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".b"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".z"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 123456.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 123456.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "tag",
+          "storage_type": {
+            "kind": "byte"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": "tags",
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".c"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".c"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".c"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "plain",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".a"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".b"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": ".z"
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.5
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 123456.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 123456.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "s",
+          "storage_type": {
+            "kind": "str",
+            "width": 3
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            },
+            {
+              "kind": "str",
+              "value": " s"
+            }
+          ]
+        },
+        {
+          "name": "one",
+          "storage_type": {
+            "kind": "str",
+            "width": 13
+          },
+          "label": null,
+          "display_format": "%13s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Refused"
+            },
+            {
+              "kind": "str",
+              "value": "Does not know"
+            },
+            {
+              "kind": "str",
+              "value": "."
+            },
+            {
+              "kind": "str",
+              "value": "é b"
+            },
+            {
+              "kind": "str",
+              "value": "2.5"
+            },
+            {
+              "kind": "str",
+              "value": "three"
+            },
+            {
+              "kind": "str",
+              "value": "3.5"
+            },
+            {
+              "kind": "str",
+              "value": "123456"
+            },
+            {
+              "kind": "str",
+              "value": "123456"
+            }
+          ]
+        },
+        {
+          "name": "several",
+          "storage_type": {
+            "kind": "str",
+            "width": 34
+          },
+          "label": null,
+          "display_format": "%34s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Refused; no answer; .a;  s"
+            },
+            {
+              "kind": "str",
+              "value": "Does not know; no answer; .b;  s"
+            },
+            {
+              "kind": "str",
+              "value": ".; no answer; .;  s"
+            },
+            {
+              "kind": "str",
+              "value": "é b; yes; .z;  s"
+            },
+            {
+              "kind": "str",
+              "value": "2.5; yes; 2.5;  s"
+            },
+            {
+              "kind": "str",
+              "value": "three; yes; 3;  s"
+            },
+            {
+              "kind": "str",
+              "value": "3.5; yes; 3.5;  s"
+            },
+            {
+              "kind": "str",
+              "value": "123456; yes; 123456;  s"
+            },
+            {
+              "kind": "str",
+              "value": "123456; yes; 123456;  s"
+            }
+          ]
+        },
+        {
+          "name": "cut",
+          "storage_type": {
+            "kind": "str",
+            "width": 10
+          },
+          "label": null,
+          "display_format": "%10s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Reno s"
+            },
+            {
+              "kind": "str",
+              "value": "Dono s"
+            },
+            {
+              "kind": "str",
+              "value": ".no s"
+            },
+            {
+              "kind": "str",
+              "value": "éye s"
+            },
+            {
+              "kind": "str",
+              "value": "2.5ye s"
+            },
+            {
+              "kind": "str",
+              "value": "thye s"
+            },
+            {
+              "kind": "str",
+              "value": "3.5ye s"
+            },
+            {
+              "kind": "str",
+              "value": "123456ye s"
+            },
+            {
+              "kind": "str",
+              "value": "123456ye s"
+            }
+          ]
+        },
+        {
+          "name": "some",
+          "storage_type": {
+            "kind": "str",
+            "width": 11
+          },
+          "label": null,
+          "display_format": "%11s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "no answer."
+            },
+            {
+              "kind": "str",
+              "value": "yesé b"
+            },
+            {
+              "kind": "str",
+              "value": "yes2.5"
+            },
+            {
+              "kind": "str",
+              "value": "yesthree"
+            },
+            {
+              "kind": "str",
+              "value": "yes3.5"
+            },
+            {
+              "kind": "str",
+              "value": "yes123456.0"
+            },
+            {
+              "kind": "str",
+              "value": "yes123456.0"
+            }
+          ]
+        },
+        {
+          "name": "codes",
+          "storage_type": {
+            "kind": "str",
+            "width": 7
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": ".a.c"
+            },
+            {
+              "kind": "str",
+              "value": ".b.c"
+            },
+            {
+              "kind": "str",
+              "value": "..c"
+            },
+            {
+              "kind": "str",
+              "value": ".z1"
+            },
+            {
+              "kind": "str",
+              "value": "2.51"
+            },
+            {
+              "kind": "str",
+              "value": "31"
+            },
+            {
+              "kind": "str",
+              "value": "3.51"
+            },
+            {
+              "kind": "str",
+              "value": "1234561"
+            },
+            {
+              "kind": "str",
+              "value": "1234561"
+            }
+          ]
+        },
+        {
+          "name": "decoded",
+          "storage_type": {
+            "kind": "str",
+            "width": 13
+          },
+          "label": null,
+          "display_format": "%13s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Refused"
+            },
+            {
+              "kind": "str",
+              "value": "Does not know"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "é b"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "three"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "name": "short",
+          "storage_type": {
+            "kind": "str",
+            "width": 3
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Ref"
+            },
+            {
+              "kind": "str",
+              "value": "Doe"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "é "
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "thr"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "name": "letters1",
+          "storage_type": {
+            "kind": "str",
+            "width": 14
+          },
+          "label": null,
+          "display_format": "%14s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": ".a/.a"
+            },
+            {
+              "kind": "str",
+              "value": "R/R"
+            },
+            {
+              "kind": "str",
+              "value": "./."
+            },
+            {
+              "kind": "str",
+              "value": ".z/.z"
+            },
+            {
+              "kind": "str",
+              "value": "2.5/2.5"
+            },
+            {
+              "kind": "str",
+              "value": "3/3"
+            },
+            {
+              "kind": "str",
+              "value": "3.5/3.5"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            }
+          ]
+        },
+        {
+          "name": "alone1",
+          "storage_type": {
+            "kind": "str",
+            "width": 1
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "R"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "name": "letters2",
+          "storage_type": {
+            "kind": "str",
+            "width": 14
+          },
+          "label": null,
+          "display_format": "%14s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "É/É"
+            },
+            {
+              "kind": "str",
+              "value": "Re/Re"
+            },
+            {
+              "kind": "str",
+              "value": "./."
+            },
+            {
+              "kind": "str",
+              "value": ".z/.z"
+            },
+            {
+              "kind": "str",
+              "value": "2.5/2.5"
+            },
+            {
+              "kind": "str",
+              "value": "3/3"
+            },
+            {
+              "kind": "str",
+              "value": "3.5/3.5"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            }
+          ]
+        },
+        {
+          "name": "alone2",
+          "storage_type": {
+            "kind": "str",
+            "width": 2
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "É"
+            },
+            {
+              "kind": "str",
+              "value": "Re"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "name": "letters3",
+          "storage_type": {
+            "kind": "str",
+            "width": 14
+          },
+          "label": null,
+          "display_format": "%14s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Éc/Éc"
+            },
+            {
+              "kind": "str",
+              "value": "Ref/Ref"
+            },
+            {
+              "kind": "str",
+              "value": "./."
+            },
+            {
+              "kind": "str",
+              "value": "日/日"
+            },
+            {
+              "kind": "str",
+              "value": "2.5/2.5"
+            },
+            {
+              "kind": "str",
+              "value": "日/日"
+            },
+            {
+              "kind": "str",
+              "value": "3.5/3.5"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            }
+          ]
+        },
+        {
+          "name": "alone3",
+          "storage_type": {
+            "kind": "str",
+            "width": 3
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Éc"
+            },
+            {
+              "kind": "str",
+              "value": "Ref"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "日"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "日"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            }
+          ]
+        },
+        {
+          "name": "letters6",
+          "storage_type": {
+            "kind": "str",
+            "width": 14
+          },
+          "label": null,
+          "display_format": "%14s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Écart/Écart"
+            },
+            {
+              "kind": "str",
+              "value": "Refus/Refus"
+            },
+            {
+              "kind": "str",
+              "value": "./."
+            },
+            {
+              "kind": "str",
+              "value": "日本/日本"
+            },
+            {
+              "kind": "str",
+              "value": "2.5/2.5"
+            },
+            {
+              "kind": "str",
+              "value": "日本/日本"
+            },
+            {
+              "kind": "str",
+              "value": "3.5/3.5"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            },
+            {
+              "kind": "str",
+              "value": "123456/123456"
+            }
+          ]
+        },
+        {
+          "name": "alone6",
+          "storage_type": {
+            "kind": "str",
+            "width": 6
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "Écart"
+            },
+            {
+              "kind": "str",
+              "value": "Refus"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "日本"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": "日本"
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            },
+            {
+              "kind": "str",
+              "value": ""
+            }
+          ]
+        }
+      ],
+      "value_labels": {
+        "accents": {
+          "2": "é",
+          "3": "日本",
+          "4": " no",
+          "2147483622": "Écarté",
+          "2147483623": "Refusé",
+          "2147483647": "日本語"
+        },
+        "l": {
+          "-1": "minus",
+          "2": "two",
+          "3": "three",
+          "4": "a   ",
+          "2147483622": "Refused",
+          "2147483623": "Does not know",
+          "2147483647": "é b"
+        },
+        "tags": {
+          "1": "yes",
+          "2147483624": "no answer"
+        }
+      },
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "Number of observations (_N) was 0, now 9.\n(4 missing values generated)\n(3 missing values generated)\n(4 missing values generated)\n(2 missing values generated)\n",
+    "output_files": {},
+    "completed": true
+  }
+}

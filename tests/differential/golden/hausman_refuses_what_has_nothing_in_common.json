@@ -1,0 +1,920 @@
+{
+  "schema_version": 1,
+  "case_id": "hausman_refuses_what_has_nothing_in_common",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 109,
+      "variables": [
+        {
+          "name": "step",
+          "storage_type": {
+            "kind": "str",
+            "width": 80
+          },
+          "label": null,
+          "display_format": "%80s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "sy sy2"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, constant"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, force"
+            },
+            {
+              "kind": "str",
+              "value": "sy2 sy"
+            },
+            {
+              "kind": "str",
+              "value": "sy2 sy, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sy2 sy, constant"
+            },
+            {
+              "kind": "str",
+              "value": "sy2 sy, force"
+            },
+            {
+              "kind": "str",
+              "value": "sy sa"
+            },
+            {
+              "kind": "str",
+              "value": "sy sa, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sy sa, constant"
+            },
+            {
+              "kind": "str",
+              "value": "sy sa, force"
+            },
+            {
+              "kind": "str",
+              "value": "sa sb"
+            },
+            {
+              "kind": "str",
+              "value": "sa sb, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sa sb, constant"
+            },
+            {
+              "kind": "str",
+              "value": "sa sb, force"
+            },
+            {
+              "kind": "str",
+              "value": "sy lo"
+            },
+            {
+              "kind": "str",
+              "value": "sy lo, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sy lo, constant"
+            },
+            {
+              "kind": "str",
+              "value": "sy lo, force"
+            },
+            {
+              "kind": "str",
+              "value": "lo sy"
+            },
+            {
+              "kind": "str",
+              "value": "lo sy, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "lo sy, constant"
+            },
+            {
+              "kind": "str",
+              "value": "lo sy, force"
+            },
+            {
+              "kind": "str",
+              "value": "ols sy"
+            },
+            {
+              "kind": "str",
+              "value": "ols sy, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "ols sy, constant"
+            },
+            {
+              "kind": "str",
+              "value": "ols sy, force"
+            },
+            {
+              "kind": "str",
+              "value": "sy ols"
+            },
+            {
+              "kind": "str",
+              "value": "sy ols, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sy ols, constant"
+            },
+            {
+              "kind": "str",
+              "value": "sy ols, force"
+            },
+            {
+              "kind": "str",
+              "value": "heck sy"
+            },
+            {
+              "kind": "str",
+              "value": "heck sy, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "heck sy, constant"
+            },
+            {
+              "kind": "str",
+              "value": "heck sy, force"
+            },
+            {
+              "kind": "str",
+              "value": "ols lo"
+            },
+            {
+              "kind": "str",
+              "value": "ols lo, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "ols lo, constant"
+            },
+            {
+              "kind": "str",
+              "value": "ols lo, force"
+            },
+            {
+              "kind": "str",
+              "value": "ols short"
+            },
+            {
+              "kind": "str",
+              "value": "ols short, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "ols short, constant"
+            },
+            {
+              "kind": "str",
+              "value": "ols short, force"
+            },
+            {
+              "kind": "str",
+              "value": "short ols"
+            },
+            {
+              "kind": "str",
+              "value": "short ols, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "short ols, constant"
+            },
+            {
+              "kind": "str",
+              "value": "short ols, force"
+            },
+            {
+              "kind": "str",
+              "value": "fe re"
+            },
+            {
+              "kind": "str",
+              "value": "fe re, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "fe re, constant"
+            },
+            {
+              "kind": "str",
+              "value": "fe re, force"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m1w"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m1w, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m1w, constant"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m1w, force"
+            },
+            {
+              "kind": "str",
+              "value": "m1w m1"
+            },
+            {
+              "kind": "str",
+              "value": "m1w m1, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "m1w m1, constant"
+            },
+            {
+              "kind": "str",
+              "value": "m1w m1, force"
+            },
+            {
+              "kind": "str",
+              "value": "m12 m1"
+            },
+            {
+              "kind": "str",
+              "value": "m12 m1, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "m12 m1, constant"
+            },
+            {
+              "kind": "str",
+              "value": "m12 m1, force"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m12"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m12, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m12, constant"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m12, force"
+            },
+            {
+              "kind": "str",
+              "value": "m2 m1"
+            },
+            {
+              "kind": "str",
+              "value": "m2 m1, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "m2 m1, constant"
+            },
+            {
+              "kind": "str",
+              "value": "m2 m1, force"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m2"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m2, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m2, constant"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m2, force"
+            },
+            {
+              "kind": "str",
+              "value": "ols fe"
+            },
+            {
+              "kind": "str",
+              "value": "ols fe, alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "ols fe, constant"
+            },
+            {
+              "kind": "str",
+              "value": "ols fe, force"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, skipeqs(y2)"
+            },
+            {
+              "kind": "str",
+              "value": "m12 m1, skipeqs(1 2)"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy3, skipeqs(y y2)"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy3, skipeqs(y y2) alleqs"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, skipeqs(nosuch)"
+            },
+            {
+              "kind": "str",
+              "value": "sa sb, skipeqs(a)"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m1w, skipeqs(2)"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m2, skipeqs(3)"
+            },
+            {
+              "kind": "str",
+              "value": "ols short, skipeqs(y)"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, equations(1:1)"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, equations(1:2)"
+            },
+            {
+              "kind": "str",
+              "value": "sy sy2, equations(1:1, 2:2)"
+            },
+            {
+              "kind": "str",
+              "value": "ols short, equations(1:1)"
+            },
+            {
+              "kind": "str",
+              "value": "m12 m1, equations(1:1, 2:2)"
+            },
+            {
+              "kind": "str",
+              "value": "m1 m12, equations(1:1, 2:2)"
+            },
+            {
+              "kind": "str",
+              "value": "m3 m3w, equations(1:1, 2:2)"
+            },
+            {
+              "kind": "str",
+              "value": "m3 m3w, equations(1:1, 3:3)"
+            },
+            {
+              "kind": "str",
+              "value": "m3 m3w, equations(3:3, 2:2)"
+            },
+            {
+              "kind": "str",
+              "value": "ols ols"
+            },
+            {
+              "kind": "str",
+              "value": "ols ."
+            },
+            {
+              "kind": "str",
+              "value": ". ols"
+            },
+            {
+              "kind": "str",
+              "value": ". ."
+            },
+            {
+              "kind": "str",
+              "value": "ols"
+            },
+            {
+              "kind": "str",
+              "value": "."
+            },
+            {
+              "kind": "str",
+              "value": "ols"
+            },
+            {
+              "kind": "str",
+              "value": "ols ."
+            },
+            {
+              "kind": "str",
+              "value": "short ."
+            },
+            {
+              "kind": "str",
+              "value": ". ols"
+            },
+            {
+              "kind": "str",
+              "value": "."
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 244
+          },
+          "label": null,
+          "display_format": "%244s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -73.1662 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 73.1662 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 145.8347 4 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.6781 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.6781 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.8718 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.6781 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 113.6887 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -113.6887 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0000 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0000 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0000 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0000 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0038 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0652 4 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0284 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0038 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0038 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0652 4 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0284 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0038 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0008 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0008 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -14.6930 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 14.6930 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0675 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0675 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 114.4903 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0675 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -73.1662 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -73.1662 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -4.49e+03 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0000 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "498  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 4517.4694 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -73.1662 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 7106.1506 3 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0008 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0652 4 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0000 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0066 2 ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank -0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0000 0 ."
+            },
+            {
+              "kind": "str",
+              "value": "0 chi2 df p rank 0.0697 1 ."
+            },
+            {
+              "kind": "str",
+              "value": "198  . . ."
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "  2.     compare `call'\n  3. }\n(results ols are active now)\n(results ols are active now)\n(results ols are active now)\n(results ols are active now)\n(results ols are active now)\n(results ols are active now)\n",
+    "output_files": {},
+    "completed": true
+  }
+}

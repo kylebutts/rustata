@@ -2899,7 +2899,7 @@ fn build_etable(session: &StataSession, rhs: &str) -> Result<Vec<DocxTable>, Ses
         ));
     }
 
-    if matches!(est_cmd.as_str(), "mean" | "proportion" | "total") {
+    if matches!(est_cmd.as_str(), "mean" | "proportion" | "ratio" | "total") {
         return Ok(vec![build_etable_5col(
             session,
             &table_mat,
@@ -3249,6 +3249,7 @@ fn build_etable_5col(
     let stat_col_title = match est_cmd {
         "proportion" if is_percent => "Percent",
         "proportion" => "Proportion",
+        "ratio" => "Ratio",
         "total" => "Total",
         _ => "Mean",
     };
@@ -3739,12 +3740,14 @@ fn append_etable_body_rows(
     // Black-box Stata 19.5: `e(error)` of `mean` and `total` says which `over()` groups have no
     // estimate, and why.
     let group_errors = active_est
-        .filter(|_| matches!(est_cmd, "mean" | "total"))
+        .filter(|_| matches!(est_cmd, "mean" | "ratio" | "total"))
         .and_then(|est| est.extra_matrices.get("error"))
         .filter(|errors| (errors.rows, errors.cols) == (1, table_mat.cols));
     let group_note = |col: usize| match group_errors?.values.get(col)? {
         MatrixCell::Finite(1.0) => Some(("0", "(no observations)")),
         MatrixCell::Finite(3.0) => Some((".", "(sum of weights equals zero)")),
+        MatrixCell::Finite(4.0) => Some((".", "(denominator estimate equals zero)")),
+        MatrixCell::Finite(5.0) if est_cmd == "ratio" => Some(("0", "(omitted)")),
         _ => None,
     };
     let mut unmarked = table_mat.clone();

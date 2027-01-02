@@ -479,6 +479,7 @@ mod tests {
             mask: mask.to_vec(),
             in_mask: None,
             few_rows: None,
+            draws: None,
             by_vars: Vec::new(),
             by_from_option: false,
             opts: parse_options(opts.trim_start_matches(", ")).expect("options"),

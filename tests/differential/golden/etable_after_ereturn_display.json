@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "case_id": "etable_after_ereturn_display",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 21,
+      "variables": [
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 73
+          },
+          "label": null,
+          "display_format": "%73s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "poisson count x, ratios: .9375114 .830948 3.304618 2.773175 60"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, ratios, summarize: .9375114 .830948 3.304618 2.773175 60"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, plain: -.0645264 -.2193939 1.195321 .9702899 60"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, next fit: .2684996 .1573785 1.846019 1.680771 60"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, again: -.0645264 -.2490624 1.195321 .9271799 60"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, restored: .9375114 .830948 3.304618 2.773175 60"
+            },
+            {
+              "kind": "str",
+              "value": "poisson count x, refused: .9375114 .830948 3.304618 2.773175 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, ratios: 1.874608 1.202142 .4854917 .253069 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, ratios, summarize: 1.874608 1.202142 .4854917 .253069 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, plain: .6283996 .0581536 -.7225932 -1.558784 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, next fit: .2684996 .1573785 1.846019 1.680771 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, again: .6283996 -.0510905 -.7225932 -1.718976 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, restored: 1.874608 1.202142 .4854917 .253069 60"
+            },
+            {
+              "kind": "str",
+              "value": "logit b x, refused: 1.874608 1.202142 .4854917 .253069 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, ratios: 1.308 1.139691 6.334553 5.161273 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, ratios, summarize: 1.308 1.139691 6.334553 5.161273 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, plain: .2684996 .0908865 1.846019 1.581891 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, next fit: .2684996 .1573785 1.846019 1.680771 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, again: .2684996 .0558044 1.846019 1.529721 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, restored: 1.308 1.139691 6.334553 5.161273 60"
+            },
+            {
+              "kind": "str",
+              "value": "regress y x, refused: 1.308 1.139691 6.334553 5.161273 60"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

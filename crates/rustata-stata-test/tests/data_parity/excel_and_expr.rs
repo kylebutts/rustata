@@ -1940,3 +1940,510 @@ display _N " " c(k)
         .compare_dataset(true)
         .compare_stdout(true));
 }
+
+/// Shows the worksheet `file`, as text and with inferred types.
+const SHOW_SHEET: &str = r#"
+program show_sheet
+    args file how
+    preserve
+    capture import excel using `file', clear `how'
+    display `"`file' `how' "' _rc " " _N _continue
+    quietly ds
+    foreach v in `r(varlist)' {
+        display _newline "  `v' `: type `v'' `: format `v''" _continue
+        forvalues i = 1/`=_N' {
+            display " <" `v'[`i'] ">" _continue
+        }
+    }
+    display
+    restore
+end
+"#;
+
+/// A missing number that `export excel` writes into an existing workbook is an empty cell: its row
+/// and column still count.
+#[test]
+fn export_excel_into_a_workbook_writes_empty_cells() {
+    let script = r#"
+program old
+    args file
+    preserve
+    clear
+    quietly set obs 4
+    generate double p = td(3feb2001) + _n
+    generate q = "text " + string(_n)
+    generate r = _n / 4
+    format p %td
+    quietly export excel using `file', replace sheet("Old")
+    restore
+end
+program try
+    args options
+    foreach file in t.xlsx t.xls {
+        old `file'
+        capture export excel using `file', `options'
+        display `"`options' "' _rc
+        foreach sheet in Old New {
+            capture import excel using `file', describe
+            show_sheet `file' `"sheet("`sheet'") allstring"'
+            show_sheet `file' `"sheet("`sheet'")"'
+        }
+        capture import excel using `file', describe
+        display `"  `r(range_1)' `r(range_2)'"'
+    }
+end
+program all
+    foreach options in "replace" `"sheet("New")"' `"sheet("New") cell(C3)"' `"sheet("Old", modify)"' `"sheet("Old", modify) cell(B2)"' `"sheet("Old", modify) keepcellfmt"' `"sheet("Old", replace)"' `"sheet("New", replace) firstrow(variables)"' `"sheet("Old", modify) missing("-")"' {
+        try `"`options'"'
+    }
+end
+quietly set obs 7
+generate a = .
+generate b = _n if inlist(_n, 3, 5)
+generate c = _n if _n == 4
+generate e = .
+all
+foreach list in "b b" "b c b" "b-c c" "_all b" {
+    foreach ext in xls xlsx csv {
+        preserve
+        if "`ext'" == "csv" {
+            quietly export delimited `list' using t.csv, replace
+            quietly import delimited using t.csv, clear
+        }
+        else {
+            quietly export excel `list' using t.`ext', replace firstrow(variables)
+            quietly import excel using t.`ext', clear firstrow
+        }
+        quietly ds
+        display "`list' `ext' `r(varlist)'"
+        restore
+    }
+}
+generate s = "x" if _n == 2
+all
+quietly keep in 1/2
+drop s
+all
+clear
+"#;
+    let name = "export_excel_into_a_workbook_writes_empty_cells";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// The number formats of the columns in [`mixed_formats_xlsx`], for its three numbers.
+fn mixed_formats() -> Vec<[u8; 3]> {
+    let all = [
+        0, 2, 9, 14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 45, 46, 47, 50,
+    ];
+    let pairs = [0, 14, 20, 22, 46]
+        .into_iter()
+        .flat_map(|with| all.map(|id| [[id, id, with], [with, id, id]]));
+    let same = all.map(|id| [id; 3]);
+    same.into_iter().chain(pairs.flatten()).collect()
+}
+
+fn mixed_formats_xlsx() -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    for (col, ids) in (0..).zip(mixed_formats()) {
+        for ((row, value), id) in [(0, 45000.0), (1, 45010.25), (3, 45020.0)]
+            .into_iter()
+            .zip(ids)
+        {
+            let format = Format::new().set_num_format_index(id);
+            ws.write_number_with_format(row, col, value, &format)
+                .unwrap();
+        }
+    }
+    wb.save_to_buffer().unwrap()
+}
+
+/// Columns whose cells have different number formats.
+#[test]
+fn import_excel_columns_with_mixed_number_formats() {
+    let script = r#"
+show_sheet mixed.xlsx
+show_sheet mixed.xlsx allstring
+foreach ext in xls xlsx {
+    quietly putexcel set made.`ext', replace
+    local col 0
+    foreach first in "" number_d2 percent date_d_mon_yy "m/d/yyyy" "m/d/yyyy h:mm" "h:mm:ss" "yyyy-mm-dd" {
+        foreach second in "" number_d2 date_d_mon_yy "m/d/yyyy h:mm" "h:mm:ss" "yyyy-mm-dd" {
+            local ++col
+            local name = cond(`col' <= 26, char(64 + `col'), "A" + char(38 + `col'))
+            local row 0
+            foreach value in 45000 . 45010.25 45020 {
+                local ++row
+                local format = cond(`row' == 1, "`first'", "`second'")
+                if "`format'" != "" local format nformat("`format'")
+                if "`value'" != "." quietly putexcel `name'`row' = `value', `format'
+            }
+        }
+    }
+    show_sheet made.`ext'
+    quietly putexcel A3 = "text" B3 = "text" C3 = "text" D1 = "text" E1 = "text" F1 = "text"
+    show_sheet made.`ext'
+}
+clear
+"#;
+    let name = "import_excel_columns_with_mixed_number_formats";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .with_input_file("mixed.xlsx", mixed_formats_xlsx())
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// The names that `putexcel, nformat()` knows stand for built-in formats; any other text is a code.
+#[test]
+fn putexcel_names_of_number_formats() {
+    let script = r#"
+foreach ext in xls xlsx {
+    local row 0
+    quietly putexcel set names.`ext', replace
+    foreach name in number_sep_negbra number_sep_negbrared number_d2_sep_negbra number_d2_sep_negbrared currency_d2_negbra accountcur account_d2_cur percent_d2 scientific_d2 date date_d_mon_yy date_d_mon date_mon_yy time_hmm_am time_hmmss_am time_hmm time_hmmss date_time text time_mmss time_h0mmss time_mmss0 DATE "m/d/yyyy" {
+        local col = char(65 + mod(`row', 24))
+        local ++row
+        quietly putexcel `col'1 = 45000.25, nformat("`name'")
+    }
+    show_sheet names.`ext'
+}
+clear
+"#;
+    let name = "putexcel_names_of_number_formats";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// A cell keeps its format when `putexcel` writes another value without one; a call without a value
+/// sets formats only, also of cells that are still empty.
+#[test]
+fn putexcel_keeps_and_sets_formats_of_cells() {
+    let script = r#"
+matrix M = (7, 8)
+program made
+    capture putexcel clear
+    capture erase f.xlsx
+    quietly putexcel set f.xlsx, replace
+    quietly putexcel A1 = 21000, nformat(date)
+    quietly putexcel B1 = 21000, nformat(number_d2)
+    quietly putexcel C1 = "x"
+    quietly putexcel D1 = 21000, nformat(date_time)
+    quietly putexcel clear
+    quietly putexcel set f.xlsx, modify
+end
+program tried
+    capture putexcel `0'
+    display `"`0' | "' _rc
+    quietly putexcel clear
+    show_sheet f.xlsx
+end
+program changes
+    foreach c in "A1 = 5" "A1 = ." "A1 = .a" "A1 = matrix(M)" "A1 = 5, nformat(number_d2)" "A1 = 5, nformat(general)" "A1 = 5, bold" "A1 = 5, overwritefmt" "A1 = 5, keepcellformat" "A1 B1 C1 E1, nformat(number_d2)" "A1 E2, bold" "A1, overwritefmt" "E1 = ." "D9 = ., nformat(date)" "E1:F2 = 3, nformat(date)" "E3, nformat(date)" {
+        made
+        tried `c'
+    }
+end
+changes
+foreach how in "" ", open modify" {
+    made
+    if "`how'" != "" {
+        quietly putexcel clear
+        quietly putexcel set f.xlsx`how'
+    }
+    quietly putexcel A1, nformat(number_d2)
+    quietly putexcel A1 = 9
+    quietly putexcel E1, nformat(date)
+    quietly putexcel E1 = 10
+    quietly putexcel F1 = 10
+    if "`how'" != "" quietly putexcel save
+    quietly putexcel clear
+    show_sheet f.xlsx
+}
+foreach c in "D2 = ." "E3, nformat(date)" "A1, bold" {
+    capture erase g.xlsx
+    quietly putexcel set g.xlsx, replace
+    capture putexcel `c'
+    display "`c' | " _rc
+    quietly putexcel clear
+    show_sheet g.xlsx
+}
+program session
+    args how first second third
+    made
+    quietly putexcel B1 = 21000, nformat(date)
+    quietly putexcel clear
+    if "`how'" == "xls" {
+        quietly putexcel set g.xls, replace
+        quietly putexcel A1 = 21000, nformat(date)
+        quietly putexcel B1 = 21000, nformat(number_d2)
+        quietly putexcel C1 = "x"
+        quietly putexcel clear
+        quietly putexcel set g.xls, modify
+    }
+    else quietly putexcel set f.xlsx, open modify
+    foreach c in "`first'" "`second'" "`third'" {
+        capture putexcel `c'
+        display `"`how' `c' | "' _rc
+    }
+    capture putexcel save
+    quietly putexcel clear
+    show_sheet `=cond("`how'" == "xls", "g.xls", "f.xlsx")'
+end
+foreach how in xls open {
+    session `how' "A1 = 5, overwritefmt" "B1 = 6, nformat(date)" "D1, nformat(number_d2)"
+    session `how' "A1 = 5, nformat(number_d2)" "A1 = 6, overwritefmt" "B1 = 7"
+    session `how' "C1 = 5, nformat(date)" "C1 = 6" "B1 = ., nformat(date)"
+    session `how' "A1, nformat(number_d2)" "A1 = 6" "B1 = 7, overwritefmt"
+    session `how' "A1 = 5, bold overwritefmt" "B1 = 6" "E1 = 7"
+    session `how' "A1 = 5, overwritefmt" "B1 = 6, nformat(date) overwritefmt" "C1 = 7"
+    session `how' "A1, bold overwritefmt" "B1 = ., nformat(date)" "B1 = 6"
+    session `how' "A1 = matrix(M), names nformat(date)" "B1, nformat(date)" "C1 = 6, bold"
+}
+foreach c in "A1 = ., nformat(number_d2)" "E1 = ., nformat(date)" "E1 = 5, nformat(date) overwritefmt" {
+    made
+    tried `c'
+}
+foreach version in 13 14 14.1 {
+    foreach set in "modify" "modify keepcellformat" {
+        foreach c in "A1=(5)" "B1=(.)" {
+            made
+            quietly putexcel clear
+            capture version `version': putexcel set f.xlsx, `set'
+            display "version `version' `set' | " _rc
+            capture version `version': putexcel `c'
+            display "`c' | " _rc
+            quietly putexcel clear
+            show_sheet f.xlsx
+        }
+    }
+}
+"#;
+    let name = "putexcel_keeps_and_sets_formats_of_cells";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// A workbook whose first row has formulas in several number formats, and a number below some. What
+/// the file stores for them is `value`.
+fn formulas_xlsx(value: &str) -> Vec<u8> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    let formats = [0, 2, 3, 11, 15, 20, 22, 46];
+    for (i, id) in (0..).zip(formats) {
+        let format = Format::new().set_num_format_index(id);
+        for col in [3 * i, 3 * i + 1, 3 * i + 2] {
+            ws.write_formula_with_format(0, col, "1+1", &format)
+                .unwrap();
+        }
+        ws.write_number_with_format(1, 3 * i + 1, 7.0, &format)
+            .unwrap();
+        let two = Format::new().set_num_format_index(2);
+        ws.write_number_with_format(1, 3 * i + 2, 7.0, &two)
+            .unwrap();
+    }
+    let custom = Format::new().set_num_format("yyyy-mm");
+    ws.write_formula_with_format(0, 24, "1+1", &custom).unwrap();
+    ws.write_formula(0, 25, "TRUE").unwrap();
+    let bytes = wb.save_to_buffer().unwrap();
+    let sheet = "xl/worksheets/sheet1.xml";
+    let xml = zip_part(&bytes, sheet).unwrap();
+    let boolean = ("\"><f>TRUE</f><v>0</v>", "\" t=\"b\"><f>TRUE</f>");
+    assert!(xml.contains(boolean.0) && xml.contains("</f><v>0</v>"));
+    let xml = xml.replace(boolean.0, boolean.1);
+    with_part(
+        &bytes,
+        sheet,
+        &xml.replace("</f><v>0</v>", &format!("</f>{value}")),
+    )
+}
+
+/// The workbook with another text of one part.
+fn with_part(bytes: &[u8], part: &str, text: &str) -> Vec<u8> {
+    let archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let names: Vec<String> = archive
+        .file_names()
+        .map(|n| n.unwrap().to_string())
+        .collect();
+    let content = |name: &String| match name == part {
+        true => text.to_string(),
+        false => zip_part(bytes, name).unwrap(),
+    };
+    let parts: Vec<_> = names.iter().map(|n| (n.as_str(), content(n))).collect();
+    zip_parts(&parts)
+}
+
+/// A formula without a stored value counts as a number for the format of its column. An empty
+/// stored value, as some programs write it, is 0.
+#[test]
+fn import_excel_reads_formulas_without_stored_values() {
+    let script = r#"
+foreach file in none empty closed {
+    foreach how in "" firstrow allstring "cellrange(B1:C2)" {
+        show_sheet `file'.xlsx "`how'"
+    }
+}
+quietly putexcel set own.xlsx, replace
+quietly putexcel A1 = formula(=3*7), nformat(number_d2)
+quietly putexcel B1 = formula(="a") C1 = formula(=IF(A1 > 2, "yes", "no")) D1 = formula("=3*7")
+quietly putexcel B1, nformat(date)
+quietly putexcel A2 = 21000, nformat(number_d2)
+capture putexcel D1 = formula()
+display _rc
+quietly putexcel clear
+show_sheet own.xlsx
+"#;
+    let name = "import_excel_reads_formulas_without_stored_values";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .with_input_file("none.xlsx", formulas_xlsx(""))
+            .with_input_file("empty.xlsx", formulas_xlsx("<v></v>"))
+            .with_input_file("closed.xlsx", formulas_xlsx("<v/>"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// Which display formats come back from a workbook, and what `keepcellfmt` leaves, in both kinds
+/// of files.
+#[test]
+fn export_excel_number_formats_and_keepcellfmt() {
+    let script = r#"
+foreach kind in xlsx xls {
+    clear
+    quietly set obs 2
+    local k 0
+    foreach format in %9.0f %8.0fc %9.1fc %9.2f %9.2fc %9.0g %9.0gc %9.2e %9.3e %9,2f %9,0fc %td %tc {
+        generate double v`++k' = 20000 + _n
+        format v`k' `format'
+    }
+    foreach how in "" keepcellfmt {
+        quietly export excel using out.`kind', replace `how'
+        show_sheet out.`kind'
+    }
+    foreach style in date number_d2 "0.000" {
+        foreach how in "" keepcellfmt {
+            quietly putexcel set new.`kind', replace
+            quietly putexcel A1:C1 = 21000, nformat("`style'")
+            quietly putexcel D2 = 21000, nformat("`style'")
+            quietly putexcel E1 = "x", nformat("`style'")
+            quietly putexcel clear
+            quietly export excel v2 v4 v6 v12 v13 using new.`kind', sheet(Sheet1, modify) `how'
+            show_sheet new.`kind'
+        }
+    }
+}
+"#;
+    let name = "export_excel_number_formats_and_keepcellfmt";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// The names that `firstrow` gives when header cells are empty, repeated, no texts or reserved
+/// words, or equal the letter of another column.
+#[test]
+fn import_excel_names_columns_without_a_usable_header() {
+    let script = r#"
+quietly putexcel set numbers.xlsx, replace
+quietly putexcel A1 = 5, nformat(date_d_mon_yy)
+quietly putexcel B1 = 2020
+quietly putexcel C1 = "5-Jan"
+quietly putexcel D1 = 40000.25, nformat("hh:mm")
+quietly putexcel E1 = formula(=3*7)
+quietly putexcel A2:E2 = 1
+import excel using numbers.xlsx, firstrow clear
+quietly describe, varlist
+display "`r(varlist)' | `: variable label A' | `: variable label B' | `: variable label D'"
+program headers
+    local header `0'
+    local column 0
+    clear
+    quietly set obs 2
+    foreach cell of local header {
+        quietly generate v`++column' = "`cell'"
+        quietly replace v`column' = "" if v`column' == "."
+        quietly replace v`column' = "z" in 2
+    }
+    quietly export excel using names.xlsx, replace
+    foreach how in "" lower upper {
+        local option = cond("`how'" == "", "", "case(`how')")
+        capture import excel using names.xlsx, firstrow clear `option'
+        local result = _rc
+        local names ""
+        if !`result' {
+            quietly describe, varlist
+            local names `r(varlist)'
+        }
+        display "`header' `how' | `result' `names'"
+    }
+end
+foreach header in "x x . X" "x x y" "b . c" "B . c" "C A B . b a" "c b b B C" "x1 . B" "x y x C" {
+    headers `header'
+}
+foreach header in "y D x x ." "x . . B C" "byte x if" "str5 x" "str05 _all" "x _cons" "INT x" "x . y" {
+    headers `header'
+}
+"#;
+    let name = "import_excel_names_columns_without_a_usable_header";
+    run(
+        &DiffCase::new(name, format!("clear all\n{script}* @OBSERVE\n"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}
+
+/// `datestring()` writes every date as text, whatever its unit, and leaves other variables alone.
+#[test]
+fn export_excel_writes_dates_as_texts() {
+    let script = r#"
+quietly set obs 4
+quietly generate day = 23377 + _n in 1/2
+quietly replace day = .a in 4
+format day %td
+quietly generate month = 769 + _n in 1/3
+format month %tm
+generate double clock = clock("2024-01-02 10:11:12", "YMDhms") + 1000 * _n
+format clock %tc
+generate labelled = 23377 + _n
+format labelled %tdD_m_Y
+label define days 23378 "one" 23379 "two"
+label values labelled days
+generate number = _n + 0.5
+format number %9.2f
+generate left = 23377 + _n
+format left %-td
+generate str2 text = "s" + string(_n)
+foreach option in "%tdCCYY-NN-DD" "%td" "%tcCCYY-NN-DD_HH:MM" "%tm" "%-tdDD/NN/YY" "%d" "%tdMonth_DD,_CCYY" "" "bad" "%9.2f" "%tdA" {
+    capture export excel using dates.xlsx, datestring("`option'") replace
+    display "`option' " _rc
+    if !_rc show_sheet dates.xlsx
+}
+foreach kind in xlsx xls {
+    quietly export excel using sheet.`kind', replace
+    quietly export excel using sheet.`kind', sheet(Sheet1, modify) date(%tdDD.NN.CCYY) missing("none")
+    show_sheet sheet.`kind'
+    quietly export excel day number using sheet.`kind' in 1/2, sheet(Sheet1, modify) cell(B2) datestring("%tdCY") firstrow(variables) missing(5)
+    show_sheet sheet.`kind'
+}
+"#;
+    let name = "export_excel_writes_dates_as_texts";
+    run(
+        &DiffCase::new(name, format!("clear all\n{SHOW_SHEET}{script}* @OBSERVE\n"))
+            .compare_dataset(true)
+            .compare_stdout(true),
+    );
+}

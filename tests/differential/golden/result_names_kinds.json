@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "case_id": "result_names_kinds",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": null,
+    "stdout": "e scalar scalar\n  <5> 0 1 0 0\ne scalar local\n  <77> 111 0 1 0\ne scalar number\n  <8> 111 0 1 0\ne scalar function\n  <d> 111 0 1 0\ne scalar empty\n  <> 111 0 0 0\ne scalar matrix\n  <5> 0 1 0 1\ne local scalar\n  <5> 0 1 0 0\ne local local\n  <77> 111 0 1 0\ne local number\n  <8> 111 0 1 0\ne local function\n  <d> 111 0 1 0\ne local empty\n  <> 111 0 0 0\ne local matrix\n  <77> 111 0 1 1\ne number scalar\n  <5> 0 1 0 0\ne number local\n  <77> 111 0 1 0\ne number number\n  <8> 111 0 1 0\ne number function\n  <d> 111 0 1 0\ne number empty\n  <> 111 0 0 0\ne number matrix\n  <8> 111 0 1 1\ne function scalar\n  <5> 0 1 0 0\ne function local\n  <77> 111 0 1 0\ne function number\n  <8> 111 0 1 0\ne function function\n  <d> 111 0 1 0\ne function empty\n  <> 111 0 0 0\ne function matrix\n  <d> 111 0 1 1\ne empty scalar\n  <5> 0 1 0 0\ne empty local\n  <77> 111 0 1 0\ne empty number\n  <8> 111 0 1 0\ne empty function\n  <d> 111 0 1 0\ne empty empty\n  <> 111 0 0 0\ne empty matrix\n  <matrix> 111 0 0 1\ne matrix scalar\n  <5> 0 1 0 0\ne matrix local\n  <77> 111 0 1 0\ne matrix number\n  <8> 111 0 1 0\ne matrix function\n  <d> 111 0 1 0\ne matrix empty\n  <> 111 0 0 0\ne matrix matrix\n  <matrix> 111 0 0 1\nr scalar scalar\n  <5> 0 1 0 0\nr scalar local\n  <77> 111 0 1 0\nr scalar number\n  <8> 111 0 1 0\nr scalar function\n  <d> 111 0 1 0\nr scalar empty\n  <> 111 0 0 0\nr scalar matrix\n  <matrix> 111 0 0 1\nr local scalar\n  <5> 0 1 0 0\nr local local\n  <77> 111 0 1 0\nr local number\n  <8> 111 0 1 0\nr local function\n  <d> 111 0 1 0\nr local empty\n  <> 111 0 0 0\nr local matrix\n  <77> 111 0 1 1\nr number scalar\n  <5> 0 1 0 0\nr number local\n  <77> 111 0 1 0\nr number number\n  <8> 111 0 1 0\nr number function\n  <d> 111 0 1 0\nr number empty\n  <> 111 0 0 0\nr number matrix\n  <8> 111 0 1 1\nr function scalar\n  <5> 0 1 0 0\nr function local\n  <77> 111 0 1 0\nr function number\n  <8> 111 0 1 0\nr function function\n  <d> 111 0 1 0\nr function empty\n  <> 111 0 0 0\nr function matrix\n  <d> 111 0 1 1\nr empty scalar\n  <5> 0 1 0 0\nr empty local\n  <77> 111 0 1 0\nr empty number\n  <8> 111 0 1 0\nr empty function\n  <d> 111 0 1 0\nr empty empty\n  <> 111 0 0 0\nr empty matrix\n  <matrix> 111 0 0 1\nr matrix scalar\n  <5> 0 1 0 0\nr matrix local\n  <77> 111 0 1 0\nr matrix number\n  <8> 111 0 1 0\nr matrix function\n  <d> 111 0 1 0\nr matrix empty\n  <> 111 0 0 0\nr matrix matrix\n  <matrix> 111 0 0 1\n",
+    "output_files": {},
+    "completed": true
+  }
+}

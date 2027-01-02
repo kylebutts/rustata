@@ -5,8 +5,8 @@
 //! [`super::rolling`]'s rollback-guarded output builder.
 
 use crate::commands::{
-    eval_row_mask, extract_if_in, parse_options, resolve_varlist, split_options,
-    split_options_relocated,
+    eval_row_mask, extract_if_in, parse_options, resolve_varlist, resolve_varlist_repeats,
+    split_options, split_options_relocated,
 };
 use crate::dataset::{
     ColumnData, FixedStrColumn, PackedByte, PackedDouble, PackedFloat, PackedInt, PackedLong,
@@ -18,14 +18,18 @@ use crate::estimation::bootstrap::{
 };
 use crate::estimation::result::{is_level_option, parse_level_option};
 use crate::estimation::rolling::{f64_to_column, save_rolling_dataset};
-use crate::estimation::simulate::group_stats;
+use crate::estimation::sample::{extract_raw_weight_clause, refuse_random_weight};
+use crate::estimation::simulate::{first_form_title, group_list, group_stats, leading_quote};
+use crate::runtime::expr::{Expr, parse_expr};
 use crate::runtime::{is_own_program, peel_prefixes, split_command_word};
 use crate::session::inner_sorts::sort_keys;
-use crate::session::{SessionError, StataSession};
+use crate::session::{SessionError, StataScalar, StataSession};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone)]
 struct StatsbyOptions {
+    /// Empty without `by()`: all rows are one group then.
     by_raw: String,
     missing: bool,
     clear: bool,
@@ -40,7 +44,7 @@ fn opt_matches(lower: &str, full: &str, min_len: usize) -> bool {
 }
 
 fn parse_statsby_options(raw: &str) -> Result<StatsbyOptions, SessionError> {
-    let mut by_raw: Option<String> = None;
+    let mut by_raw = String::new();
     let mut missing = false;
     let mut clear = false;
     let mut saving: Option<SavingSpec> = None;
@@ -51,11 +55,11 @@ fn parse_statsby_options(raw: &str) -> Result<StatsbyOptions, SessionError> {
     for opt in parse_options(raw)? {
         let lower = opt.name.to_ascii_lowercase();
         let arg = opt.arg.as_deref();
-        if lower == "by" {
+        if lower == "by" && arg.is_some() {
             let text = arg.unwrap_or_default().trim();
             let (vars_part, sub_part) = split_options(text);
-            if vars_part.trim().is_empty() {
-                return Err(SessionError::runtime(198, "by() requires a varlist"));
+            if vars_part.trim().is_empty() && !text.is_empty() {
+                return Err(SessionError::runtime(102, "too few variables specified"));
             }
             for sub in parse_options(sub_part)? {
                 let sl = sub.name.to_ascii_lowercase();
@@ -68,7 +72,7 @@ fn parse_statsby_options(raw: &str) -> Result<StatsbyOptions, SessionError> {
                     ));
                 }
             }
-            by_raw = Some(vars_part.trim().to_string());
+            by_raw = vars_part.trim().to_string();
         } else if lower == "clear" {
             clear = true;
         } else if opt_matches(&lower, "saving", 2) {
@@ -99,7 +103,8 @@ fn parse_statsby_options(raw: &str) -> Result<StatsbyOptions, SessionError> {
         }
     }
 
-    let by_raw = by_raw.ok_or_else(|| SessionError::runtime(198, "option by() required"))?;
+    // The total is the only group already.
+    total &= !by_raw.is_empty();
     Ok(StatsbyOptions {
         by_raw,
         missing,
@@ -156,7 +161,7 @@ fn with_level(command: &str, level: f64) -> Result<String, SessionError> {
 }
 
 /// The text with its strings, compound ones included, blotted out byte by byte.
-fn mask_strings(text: &str) -> String {
+pub(super) fn mask_strings(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut masked = bytes.to_vec();
     let (mut depth, mut plain) = (0usize, false);
@@ -450,6 +455,64 @@ pub(super) fn looks_at_other_periods(command: &str) -> bool {
     !known || text.match_indices('.').any(|(at, _)| operator(at))
 }
 
+/// Whether the weight `[aw=exp]` may depend on the place of a row or on other rows: with `_n`,
+/// `_N` or `w[_n-1]`. Stata counts on all of the data then, not in the group. `sum(w)` is left
+/// out: most commands add up the rows of their sample only.
+pub(super) fn weight_reads_rows(weight: &str) -> bool {
+    let weight = mask_strings(weight.trim_end_matches(']'));
+    let expression = weight.split_once('=').map_or("", |(_, exp)| exp);
+    let mut words = expression.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+    expression.contains('[')
+        || expression.contains("c(")
+        || words.any(|word| matches!(word, "_n" | "_N"))
+}
+
+/// Whether an expression of the list reads the data: `x`, `x[3]` or `_N`, not only results.
+pub(super) fn list_reads_rows(data: &StataDataset, items: &[ExpItem]) -> bool {
+    fn reads(data: &StataDataset, expr: &Expr) -> bool {
+        match expr {
+            Expr::Num(_) | Expr::Str(_) | Expr::Coef(_) => false,
+            Expr::Ident(name) => name == "_N" || resolve_varlist(data, name, false).is_ok(),
+            Expr::TsVar { .. } | Expr::Subscript { .. } => true,
+            Expr::Call { name, args } => match (name.as_str(), &args[..]) {
+                ("c", [Expr::Ident(what)]) => what == "N",
+                ("e" | "r" | "s" | "c" | "scalar" | "return", _) => false,
+                _ => args.iter().any(|arg| reads(data, arg)),
+            },
+            Expr::Unary { expr, .. } => reads(data, expr),
+            Expr::Binary { left, right, .. } => reads(data, left) || reads(data, right),
+        }
+    }
+    items.iter().any(|item| match item {
+        ExpItem::Expr { text, .. } => parse_expr(text).is_ok_and(|expr| reads(data, &expr)),
+        ExpItem::Blanket { .. } => false,
+    })
+}
+
+/// The panel and time variables of `tsset` data, or `None` if there is no time variable or one of them
+/// has been dropped.
+fn time_keys(data: &StataDataset) -> Option<Vec<usize>> {
+    data.ts_var()?;
+    let keys = data.ts_panel().into_iter().chain(data.ts_var());
+    keys.map(|name| data.variable_index(name)).collect()
+}
+
+/// Black-box Stata 19.5: once a command that takes an `in` has run on all of them, `tsset` data are
+/// sorted by their panel and time, where other data are sorted by the group ([`sort_by_group`]).
+fn sort_by_time(
+    session: &StataSession,
+    data: &mut StataDataset,
+    place: &mut [usize],
+    keys: &[usize],
+) {
+    if let Some(order) = session.sort_order_of(data, keys, 0, place.len(), false) {
+        data.permute_rows_unchecked_with_threads(&order, session.processors());
+        (order.iter().enumerate()).for_each(|(new, &old)| place[old] = new);
+    }
+    let name = |&key: &usize| data.variables()[key].name.clone();
+    data.set_sort_keys(keys.iter().map(name).collect());
+}
+
 /// Reads the programs that `command` calls by name from their files, as [`split_prefixes`] knows
 /// those in memory only.
 pub(super) fn load_programs(session: &mut StataSession, command: &str) -> Result<(), SessionError> {
@@ -502,11 +565,18 @@ pub fn exec_statsby(
     rest: &str,
     run: &mut dyn FnMut(&mut StataSession, &str) -> Result<(), SessionError>,
 ) -> Result<(), SessionError> {
-    let colon = find_outside(rest, ':').ok_or_else(|| {
-        SessionError::syntax("statsby requires a command after the `:` separator")
-    })?;
-    let head = &rest[..colon];
-    let mut command = rest[colon + 1..].trim().to_string();
+    // `statsby "command" list, options` is the form of older versions.
+    let colon = find_outside(rest, ':');
+    let (head, command) = match (colon, leading_quote(rest.trim_start())) {
+        (Some(colon), _) => (&rest[..colon], &rest[colon + 1..]),
+        (None, Some((command, list))) => (list, command),
+        (None, None) => {
+            let text = "statsby requires a command after the `:` separator";
+            return Err(SessionError::syntax(text));
+        }
+    };
+    let old = colon.is_none();
+    let mut command = command.trim().to_string();
     if command.is_empty() {
         return Err(SessionError::syntax("statsby requires a command"));
     }
@@ -530,6 +600,24 @@ pub fn exec_statsby(
     let (main_head, opts_text) = (&head[..comma], head.get(comma + 1..).unwrap_or(""));
     let (exp_text, if_expr, in_range) = extract_if_in(main_head)?;
     let opts = parse_statsby_options(opts_text)?;
+    let exp_text = group_list(&exp_text, 111)?;
+    if old {
+        let (main, _) = split_options_relocated(&command)?;
+        let weight = extract_raw_weight_clause(&mask_strings(&main)).1;
+        if if_expr.is_some() || in_range.is_some() || weight.is_some() {
+            return Err(SessionError::runtime(101, "if, in and weights not allowed"));
+        }
+        let (start, _, fixed) = split_prefixes(session, &command);
+        let refused = start == fixed || time_keys(session.dataset()).is_none();
+        if extract_if_in(&main)?.2.is_some() && refused {
+            let what = "statsby \"command in ...\" with eststo or without a time variable";
+            return Err(SessionError::not_implemented(what));
+        }
+        if exp_text.trim().is_empty() || find_top_level(&exp_text, '/').is_some() {
+            return Err(SessionError::runtime(198, "expression list invalid"));
+        }
+    }
+    let first_form = old.then_some(&*exp_text);
     if let Some(level) = opts.level {
         command = with_level(&command, level)?;
     }
@@ -559,7 +647,14 @@ pub fn exec_statsby(
         }
     }
 
-    let by_vars = resolve_varlist(session.dataset(), &opts.by_raw, false)?;
+    let by_vars = match &*opts.by_raw {
+        "" => Vec::new(),
+        by => resolve_varlist_repeats(session.dataset(), by)?,
+    };
+    if let Some(name) = (1..by_vars.len()).find(|&i| by_vars[..i].contains(&by_vars[i])) {
+        let text = format!("variable {} already defined", by_vars[name]);
+        return Err(SessionError::runtime(110, text));
+    }
     let mut parsed_items = parse_exp_list(&exp_text)?;
     name_expressions(&mut parsed_items, "_stat")?;
     let statsby_mask = eval_row_mask(session, if_expr.as_deref(), in_range.as_ref())?;
@@ -576,14 +671,16 @@ pub fn exec_statsby(
     let mut in_mask = eval_row_mask(session, None, in_range.as_ref())?;
     let mut seen = (false, false);
     let mut equations = Vec::new();
+    let mut weight_reads = false;
     for equation in split_equations(own_text) {
         let (main, options) = split_options_relocated(equation)?;
         // The weight is found with the strings hidden; `|| id:if` gets the blank it lacks.
         let hidden = mask_strings(&main);
-        let weight = crate::estimation::sample::extract_raw_weight_clause(&hidden).1;
+        let weight = extract_raw_weight_clause(&hidden).1;
         let weight = weight.unwrap_or_default();
         let expression = weight.split_once('=').map_or("", |(_, exp)| exp);
-        crate::estimation::sample::refuse_random_weight(expression.trim_end_matches(']'))?;
+        refuse_random_weight(expression.trim_end_matches(']'))?;
+        weight_reads |= weight_reads_rows(&weight);
         let (main, tail) = main.split_at(hidden.find(&weight).unwrap_or(0));
         let (weight, tail) = tail.split_at(weight.len());
         let mut main = format!("{main} {tail}");
@@ -663,15 +760,29 @@ pub fn exec_statsby(
 
     let mut kept = vec![false; session.dataset().n_obs()];
     kept_rows.iter().for_each(|&row| kept[row] = true);
-    // A program may ignore its `if` or ask for `_N`, so it always gets all of the data.
+    // A program may ignore its `if` or ask for `_N`, so it always gets all of the data. So does a
+    // command whose weight counts the rows, and a list that reads the data, where `total` comes
+    // before the sort.
     let name = split_command_word(&command[start..]).0;
     let is_program = session.program(name).is_some();
+    let list_reads = list_reads_rows(session.dataset(), &parsed_items);
+    let needs_all = is_program || weight_reads || opts.total && list_reads;
     let unsorted = session.dataset().clone();
     let mut original = unsorted.clone();
     let use_double = opts.saving.as_ref().is_some_and(|s| s.double);
     let threads = session.processors();
     let mut groups = unsorted.group_rows_sorted_with_threads(&by_indices, &kept_rows, threads);
+    session.materialize_deferred_esample();
     let orig_est_snapshot = session.estimation_snapshot();
+    // What a program leaves in `e()` is cleared, as it may fit nothing for some of the groups. So is
+    // what `eststo` and other prefixes leave.
+    let keeps_fit = !is_program && !stored && !prefixed;
+    let older = session.e_returns();
+    let older_model = older.macros.get("cmd").is_some_and(|cmd| !cmd.is_empty())
+        && (older.get_matrix("b").is_some() || session.e_sample().is_some());
+    let mut has_fits = false;
+    let posts_sample =
+        name.len() > 3 && "ereturn".starts_with(name) && command.contains("esample(");
     let marker = (0..).map(|i| format!("__statsby_{i}"));
     let mut marker = marker.skip_while(|name| original.variable_index(name).is_some());
     let marker = marker.next().unwrap_or_default();
@@ -686,7 +797,8 @@ pub fn exec_statsby(
         let last = first + in_mask.iter().filter(|kept| **kept).count();
         own_qualifiers.push_str(&format!(" in {}/{last}", first + 1));
     }
-    let reads_sample = exp_text.contains("e(sample)");
+    // The fit of the last group stays, so its sample is looked up too.
+    let reads_sample = Cell::new(exp_text.contains("e(sample)"));
     // Run `command` on `rows` of `original`, those of `marked` marked. The expressions then read
     // all of these data.
     let mut run_on = |session: &mut StataSession,
@@ -717,8 +829,13 @@ pub fn exec_statsby(
         session.set_output_enabled(opts.noisily && output);
         let result = run(session, command);
         session.set_output_enabled(output);
+        let results = session.e_returns();
+        has_fits |= !results.scalars.is_empty()
+            || !results.macros.is_empty()
+            || !results.matrices.is_empty()
+            || posts_sample;
         let mut sample = None;
-        if reads_sample {
+        if reads_sample.get() {
             session.materialize_deferred_esample();
             let kept = session.e_sample().filter(|kept| kept.len() == rows.len());
             sample = kept.map(|kept| {
@@ -728,7 +845,8 @@ pub fn exec_statsby(
             });
         }
         session.set_dataset(original.clone());
-        if sample.is_some() {
+        // The marks of an older model stay as long as nothing has been fitted.
+        if reads_sample.get() && (has_fits || !keeps_fit && sample.is_some()) {
             session.set_e_sample(sample)?;
         }
         result
@@ -736,16 +854,25 @@ pub fn exec_statsby(
     // Stata runs the command on all of the data, `if` in the group. The rows of the group alone
     // give the same and are fewer, unless they cut a time series and the command looks at the
     // periods around them.
-    let series = Series::new(&unsorted);
-    let any_cut =
-        groups.iter().any(|rows| series.cut_by(rows)) || opts.total && series.cut_by(&total_rows);
+    let mut series = Series::new(&unsorted);
+    let time = time_keys(&unsorted);
+    let sorted = unsorted.sort_keys();
+    let in_order = |keys: &Vec<usize>| {
+        keys.len() <= sorted.len()
+            && (keys.iter().zip(sorted)).all(|(&key, name)| unsorted.variables()[key].name == *name)
+    };
+    let out_of_order = time.as_ref().is_some_and(|keys| !in_order(keys));
+    // Data that are not in the order of the time stop a command with lags.
+    let any_cut = out_of_order
+        || groups.iter().any(|rows| series.cut_by(rows))
+        || opts.total && series.cut_by(&total_rows);
     let other_periods =
-        prefixed || is_program || any_cut && (stored || looks_at_other_periods(&command[start..]));
+        prefixed || needs_all || any_cut && (stored || looks_at_other_periods(&command[start..]));
     // Black-box Stata 19.5: an older model stays, and without a list of expressions Stata takes its
     // coefficients for those of a program without any, and for all that is behind `eststo:`.
     let old_model = (is_program || stored) && session.e_returns().get_matrix("b").is_some();
 
-    let run_result: Result<StataDataset, SessionError> = (|| {
+    let run_result: Result<(StataDataset, bool, Option<Vec<usize>>), SessionError> = (|| {
         if parsed_items.is_empty() {
             session.r_returns_mut().clear();
         }
@@ -775,7 +902,7 @@ pub fn exec_statsby(
             for (qualifiers, with_in) in trials {
                 let trial = with_qualifiers(&qualifiers);
                 match run_on(session, &unsorted, &trial, &all, true, Some(&in_all)) {
-                    Err(error) if error.is_interrupted() => return Err(error),
+                    Err(error) if error.ends_repetitions() => return Err(error),
                     Err(_) => {}
                     Ok(()) => {
                         cut_groups = CutGroups::Marked;
@@ -792,11 +919,14 @@ pub fn exec_statsby(
         }
         // A program sees the order of the groups, and so do the data that stay in memory.
         let mut place = all.clone();
-        let sorts =
-            unsorted.ts_var().is_none() && (is_program || !opts.clear && opts.saving.is_some());
-        if !sorts {
-            session.inner_sort_of_kept(&kept, &by_vars);
-        } else {
+        let stay = !opts.clear && opts.saving.is_some();
+        let by_time = time.as_ref().filter(|_| takes_in && !by_vars.is_empty());
+        let sorts = !by_vars.is_empty()
+            && by_time.is_none()
+            && (needs_all || stay || list_reads || time.is_some());
+        if let Some(keys) = by_time {
+            sort_by_time(session, &mut original, &mut place, keys);
+        } else if sorts {
             sort_by_group(
                 session,
                 &mut original,
@@ -805,11 +935,37 @@ pub fn exec_statsby(
                 &by_indices,
                 takes_in,
             );
+        } else if !by_vars.is_empty() {
+            session.inner_sort_of_kept(&kept, &by_vars);
+        }
+        if sorts || by_time.is_some() {
+            series = Series::new(&original);
             for rows in [&mut kept_rows, &mut total_rows] {
                 rows.iter_mut().for_each(|row| *row = place[*row]);
                 rows.sort_unstable();
             }
             groups = original.group_rows_sorted_with_threads(&by_indices, &kept_rows, threads);
+        }
+        if by_time.is_some() {
+            // The sorts by the group and back leave the data as they are, but not the order of ties
+            // in later sorts. Black-box Stata 19.5: the first sort numbers the groups, those
+            // without a name in front, and the second puts the rows left out at the end.
+            let by: Vec<&StataVariable> = by_indices
+                .iter()
+                .map(|&i| &original.variables()[i])
+                .collect();
+            let count_sort = |first: &dyn Fn(usize) -> bool| {
+                let behind = |&row: &usize| PackedByte::from_raw((!first(row)).into());
+                let behind = ColumnData::Byte(all.iter().map(behind).collect());
+                let behind = std::iter::once(StataVariable::new("", behind));
+                let keys = sort_keys(all.len(), behind.chain(by.iter().map(|&v| v.clone())));
+                let places: Vec<usize> = (0..=by.len()).collect();
+                (session.sort_order_of(&keys, &places, 0, all.len(), true)).is_some()
+            };
+            count_sort(&|row| by.iter().any(|v| cell_is_missing(v, row)));
+            if count_sort(&|row| kept_rows.binary_search(&row).is_ok()) {
+                session.skip_sort(all.len());
+            }
         }
         let by_columns = by_vars.iter().filter_map(|v| original.variable(v));
         let by_columns: Vec<_> = by_columns.collect();
@@ -827,7 +983,7 @@ pub fn exec_statsby(
         let selects = matches!(cut_groups, CutGroups::Marked | CutGroups::Ranges);
         let mut run_rows = |session: &mut StataSession, rows: &[usize], sample: Sample| {
             let total = sample == Sample::Total;
-            if total && (bare || is_program) {
+            if total && (bare || needs_all) {
                 let command = sample_command(&own_qualifiers, total);
                 return run_on(session, &unsorted, &command, &all, true, Some(&in_all));
             }
@@ -835,13 +991,13 @@ pub fn exec_statsby(
                 let command = with_qualifiers("");
                 return run_on(session, &original, &command, &all, true, Some(rows));
             }
-            let cut = series.cut_by(rows) || is_program;
+            let cut = series.cut_by(rows) || needs_all;
             if !cut || !selects {
                 let sorted = !cut || cut_groups == CutGroups::Kept;
                 let command = sample_command("", total);
                 return run_on(session, &original, &command, rows, sorted, None);
             }
-            let around = if is_program {
+            let around = if needs_all {
                 all.clone()
             } else {
                 series.around(rows)
@@ -875,14 +1031,14 @@ pub fn exec_statsby(
                 result = run_rows(session, rows, sample);
                 on_all = sample != Sample::Group;
                 match &result {
-                    Err(error) if !error.is_interrupted() => {}
+                    Err(error) if !error.ends_repetitions() => {}
                     _ => break,
                 }
             }
             result?;
         }
 
-        let mut stats = group_stats(session, &parsed_items, old_model);
+        let mut stats = group_stats(session, &parsed_items, old_model, first_form);
         // A level that the first group lacks may be there in all of the data.
         let full = std::iter::once((total_rows.as_slice(), Sample::Total));
         let samples = groups.iter().map(|rows| (rows, Sample::Group));
@@ -891,10 +1047,10 @@ pub fn exec_statsby(
                 break;
             }
             match run_rows(session, rows, sample) {
-                Err(error) if error.is_interrupted() => return Err(error),
+                Err(error) if error.ends_repetitions() => return Err(error),
                 Err(_) => {}
                 Ok(()) => {
-                    stats = group_stats(session, &parsed_items, old_model);
+                    stats = group_stats(session, &parsed_items, old_model, first_form);
                     on_all = sample == Sample::Total;
                 }
             }
@@ -938,27 +1094,33 @@ pub fn exec_statsby(
                         .collect();
                     out_values.push(Some(vals));
                 }
-                Err(err) if err.is_interrupted() => return Err(err),
+                Err(err) if err.ends_repetitions() => return Err(err),
                 Err(_) => out_values.push(None),
             }
             Ok(())
         };
 
         // Stata runs `total` first, and groups with an `in` in the order of the data.
+        let mut runs: Vec<&[usize]> = groups.iter().collect();
         if opts.total {
+            reads_sample.set(reads_sample.get() || keeps_fit && runs.is_empty());
             run_subset(&total_rows, None)?;
         }
-        let mut runs: Vec<&[usize]> = groups.iter().collect();
         if cut_groups == CutGroups::Ranges {
             runs.sort_by_key(|rows| rows[0]);
         }
-        for rows in runs {
+        for (i, rows) in runs.iter().enumerate() {
+            reads_sample.set(reads_sample.get() || keeps_fit && i + 1 == runs.len());
             run_subset(rows, Some(rows[0]))?;
         }
+        let last_worked = matches!(out_values.last(), Some(Some(_)));
 
         let mut out_ds = StataDataset::new();
         out_ds.set_obs(out_sample_rows.len())?;
-        let cmdname = canonical_bootstrap_cmdname(split_command_word(&command[start..]).0);
+        let cmdname = match old {
+            true => first_form_title(&command),
+            false => canonical_bootstrap_cmdname(split_command_word(&command[start..]).0),
+        };
         out_ds.set_dataset_label(Some(format!("statsby: {cmdname}")));
 
         for name in &by_vars {
@@ -996,7 +1158,7 @@ pub fn exec_statsby(
             out_ds.add_variable(v)?;
         }
         let keys: Vec<usize> = (0..by_vars.len()).collect();
-        if let Some(order) = out_ds.sort_order_for_keys(&keys, 0, out_ds.n_obs()) {
+        if let Some(order) = session.sort_order_of(&out_ds, &keys, 0, out_ds.n_obs(), true) {
             out_ds = out_ds.select_rows(&order)?;
         }
 
@@ -1006,11 +1168,14 @@ pub fn exec_statsby(
             save_rolling_dataset(session, save_spec, &out_ds)?;
             out_ds.set_sort_keys(Vec::new());
         }
-        Ok(out_ds)
+        // The total ran on the data as they were before the sort.
+        let moved = (runs.is_empty() && (bare || needs_all)).then_some(place);
+        Ok((out_ds, last_worked, moved))
     })();
 
-    let out_ds = match run_result {
-        Ok(ds) => ds,
+    let n_groups = groups.len();
+    let (out_ds, last_worked, moved) = match run_result {
+        Ok(done) => done,
         Err(err) => {
             session.set_dataset(unsorted);
             session.restore_estimation_snapshot(orig_est_snapshot);
@@ -1018,12 +1183,32 @@ pub fn exec_statsby(
         }
     };
 
-    if opts.clear || opts.saving.is_none() {
-        session.set_dataset(out_ds);
-    } else {
-        session.set_dataset(original);
+    let mut last_sample = session.e_sample().map(<[bool]>::to_vec);
+    if let (Some(sample), Some(place)) = (&mut last_sample, moved) {
+        let before = std::mem::replace(sample, vec![false; place.len()]);
+        (place.iter().zip(before)).for_each(|(&row, kept)| sample[row] = kept);
     }
+    let stays = !opts.clear && opts.saving.is_some();
+    session.set_dataset(if stays { original } else { out_ds });
     session.r_returns_mut().clear();
-    session.clear_estimation();
+    let results = session.r_returns_mut();
+    results.set_scalar("N_groups", StataScalar::Float(n_groups as f64));
+    if !by_vars.is_empty() {
+        results.set_macro("by", by_vars.join(" "));
+    }
+    // The fit of the last group stays. A command that fits nothing leaves the model from before,
+    // and the marks of its sample have moved with the rows.
+    let keeps_fit = keeps_fit && session.program(name).is_none();
+    if keeps_fit && has_fits && last_worked {
+        if !session.e_returns().macros.is_empty() {
+            session.e_returns_mut().set_macro("cmdline", command);
+        }
+        session.set_e_sample(last_sample.filter(|_| stays))?;
+    } else if has_fits || !keeps_fit || !older_model {
+        session.clear_estimation();
+    } else {
+        session.restore_estimation_snapshot(orig_est_snapshot);
+        session.set_e_sample(last_sample.filter(|_| stays))?;
+    }
     Ok(())
 }

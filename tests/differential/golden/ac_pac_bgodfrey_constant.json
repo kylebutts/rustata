@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "case_id": "ac_pac_bgodfrey_constant",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 104,
+      "variables": [
+        {
+          "name": "line",
+          "storage_type": {
+            "kind": "str",
+            "width": 164
+          },
+          "label": null,
+          "display_format": "%164s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": ".1 ac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": ".1 pac y rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": ".1 pac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": ".1 ac y if t != 9 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 28 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 26 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 29 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 23 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "1/3 ac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "1/3 pac y rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "1/3 pac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "1/3 ac y if t != 9 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 28 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 26 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 29 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 23 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "1e10+.1 ac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "1e10+.1 pac y rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "1e10+.1 pac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "1e10+.1 ac y if t != 9 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 28 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 26 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 29 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 23 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "0 ac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "0 pac y rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "0 pac y in 1/20 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "0 ac y if t != 9 rc, lags with a number: 0 0"
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 28 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 26 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 29 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 30 0 1 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 30 0 1 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/3) rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:1 lags:2 lags:3: . . . | df r1, lags:1 lags:2 lags:3: 1 2 3 | p r1, lags:1 lags:2 lags:3: . . ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 27 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 rc: 0 | N N_gaps k: 29 1 2 | chi2 r1, lags:2: . | df r1, lags:2: 2 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(2) nomiss0 small rc: 0 | N N_gaps k: 29 1 2 | F r1, lags:2: . | df r1, lags:2: 2 | df_r r1, lags:2: 23 | p r1, lags:2: ."
+            },
+            {
+              "kind": "str",
+              "value": "ac: -.0356322 -.0367816 -.037931 -.0390805"
+            },
+            {
+              "kind": "str",
+              "value": "pac: -.0357143 -.0384615 -.0416667 -.0454545"
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/2) rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:1 lags:2: .0399182 .08002 | df r1, lags:1 lags:2: 1 2 | p r1, lags:1 lags:2: .8416406 .9607798"
+            },
+            {
+              "kind": "str",
+              "value": "estat bgodfrey, lags(1/2) rc: 0 | N N_gaps k: 30 0 2 | chi2 r1, lags:1 lags:2: 30 30 | df r1, lags:1 lags:2: 1 2 | p r1, lags:1 lags:2: 0 3.00e-07"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 , then 5: 30 30 15 26"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 , then 3 + x + sin(t): 28.41213 28.41313 14.20656 26"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 , then cond(t <= 20, 5, sin(t)): 26.29452 26.82317 13.41158 26"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 if t <= 20, then 5: 20 20 10 16"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 if t <= 20, then 3 + x + sin(t): 18.96189 18.9897 9.49485 16"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 if t <= 20, then cond(t <= 20, 5, sin(t)): 20 20 10 16"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 in 5/25, then 5: 21 21 10.5 17"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 in 5/25, then 3 + x + sin(t): 20.036 20.14286 10.07143 17"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 in 5/25, then cond(t <= 20, 5, sin(t)): 18.85083 18.96302 9.48151 17"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) , then 5: 30 30 15 26"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) , then 3 + x + sin(t): 28.41213 28.41313 14.20656 26"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) , then cond(t <= 20, 5, sin(t)): 26.29452 26.82317 13.41158 26"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) if t <= 20, then 5: 20 20 10 16"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) if t <= 20, then 3 + x + sin(t): 18.96189 18.9897 9.49485 16"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) if t <= 20, then cond(t <= 20, 5, sin(t)): 20 20 10 16"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) in 5/25, then 5: 21 21 10.5 17"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) in 5/25, then 3 + x + sin(t): 20.036 20.14286 10.07143 17"
+            },
+            {
+              "kind": "str",
+              "value": "2 * x + 1 + 1e-10 * sin(t) in 5/25, then cond(t <= 20, 5, sin(t)): 18.85083 18.96302 9.48151 17"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) , then 5: 30 30 15 26"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) , then 3 + x + sin(t): 28.64724 28.74054 14.37027 26"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) , then cond(t <= 20, 5, sin(t)): .7036414 1.329752 .6648759 26"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) if t <= 20, then 5: 20 20 10 16"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) if t <= 20, then 3 + x + sin(t): 19.13201 19.22491 9.612457 16"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) if t <= 20, then cond(t <= 20, 5, sin(t)): 20 20 10 16"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) in 5/25, then 5: 21 21 10.5 17"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) in 5/25, then 3 + x + sin(t): 20.17129 20.18179 10.0909 17"
+            },
+            {
+              "kind": "str",
+              "value": "1e6 + 1e-3 * x + 1e-3 * sin(t) in 5/25, then cond(t <= 20, 5, sin(t)): .3653156 .6782356 .3391178 17"
+            },
+            {
+              "kind": "str",
+              "value": ".1 , then 5: . . . 26"
+            },
+            {
+              "kind": "str",
+              "value": ".1 , then 3 + x + sin(t): 28.62529 28.67818 14.33909 26"
+            },
+            {
+              "kind": "str",
+              "value": ".1 , then cond(t <= 20, 5, sin(t)): 22.83459 23.08677 11.54338 26"
+            },
+            {
+              "kind": "str",
+              "value": ".1 if t <= 20, then 5: . . . 16"
+            },
+            {
+              "kind": "str",
+              "value": ".1 if t <= 20, then 3 + x + sin(t): 19.08114 19.18819 9.594097 16"
+            },
+            {
+              "kind": "str",
+              "value": ".1 if t <= 20, then cond(t <= 20, 5, sin(t)): . . . 16"
+            },
+            {
+              "kind": "str",
+              "value": ".1 in 5/25, then 5: . . . 17"
+            },
+            {
+              "kind": "str",
+              "value": ".1 in 5/25, then 3 + x + sin(t): 20.26736 20.29022 10.14511 17"
+            },
+            {
+              "kind": "str",
+              "value": ".1 in 5/25, then cond(t <= 20, 5, sin(t)): 13.20757 13.86489 6.932443 17"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "",
+    "output_files": {},
+    "completed": true
+  }
+}

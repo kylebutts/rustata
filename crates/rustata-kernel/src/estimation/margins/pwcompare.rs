@@ -760,7 +760,10 @@ pub(crate) fn exec_pwcompare(session: &mut StataSession, rest: &str) -> Result<(
     let level = opts.level.unwrap_or(c_level);
     let df_r = match opts.df {
         DfOption::Finite(df) => Some(df),
-        _ => e.get_scalar("df_r").and_then(scalar_f64),
+        _ => e
+            .get_scalar("df_r")
+            .and_then(scalar_f64)
+            .or_else(|| e.macro_number("df_r")),
     };
     let is_ols = matches!(e.get_macro("cmd"), Some("regress" | "anova"))
         && matches!(e.get_macro("vce"), None | Some("" | "ols"));

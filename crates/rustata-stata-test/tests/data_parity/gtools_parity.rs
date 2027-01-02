@@ -834,14 +834,15 @@ scalar r_novar = _rc
     run(scalar_case("gtools_gstats_sum", 181, &script));
 }
 
+/// Only what the command stores: the table is refused ([`gtools_unsupported_features_are_named_199`]).
 #[test]
 fn gtools_gstats_tab() {
     let script = format!(
         "{SETUP}
-capture noisily gstats tab b, by(g) stats(mean sd)
+quietly gstats tab b, by(g)
 scalar t1_rc = _rc
 {}
-capture noisily gstats tabstat b x if x > 6, statistics(mean) columns(statistics)
+quietly gstats tabstat b x if x > 6
 scalar t2_rc = _rc
 {}
 capture gstats tab b, by(g) nototal
@@ -917,6 +918,15 @@ fn gtools_unsupported_features_are_named_199() {
         "gstats hdfe x, absorb(g)",
         "gstats moving x",
         "gstats sum b, tab",
+        "gstats sum b, separator(2)",
+        "gstats sum b, format",
+        "noisily gstats tab b",
+        "noisily gstats tab b, by(g)",
+        "gstats tab b, stats(mean sd p50)",
+        "gstats tab b, stat(nonsense)",
+        "gstats tab b, by(g) s(mean)",
+        "gstats tab b, columns(stats)",
+        "gstats tab b, format(%9.2f)",
         "gquantiles q = b, xtile nquantiles(4)",
         "fasterxtile q = b, nq(4) by(g)",
     ];

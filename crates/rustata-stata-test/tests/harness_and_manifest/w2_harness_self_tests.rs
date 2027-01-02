@@ -1097,6 +1097,22 @@ fn run_guard_args(
     )
 }
 
+/// Whether `scripts/pre-push-receipt.sh` reads this variable, apart from HOME and PATH.
+fn is_receipt_input(var: &str) -> bool {
+    let tool = ["HOST_", "TARGET_"]
+        .iter()
+        .find_map(|prefix| var.strip_prefix(prefix))
+        .unwrap_or(var);
+    var == "XDG_CONFIG_HOME"
+        || ["CARGO", "CLIPPY_", "RUST"]
+            .iter()
+            .any(|prefix| var.starts_with(prefix))
+        || ["CC", "CXX", "AR", "CFLAGS", "CXXFLAGS"]
+            .iter()
+            .filter_map(|name| tool.strip_prefix(name))
+            .any(|rest| rest.is_empty() || rest.starts_with('_'))
+}
+
 fn run_script_with_args(
     script: &Path,
     args: &[&str],
@@ -1110,9 +1126,10 @@ fn run_script_with_args(
     for var in GIT_LOCAL_ENV {
         cmd.env_remove(var);
     }
-    // A live-mode run of this suite must not switch the receipts off.
+    // A live-mode run of this suite must not switch the receipts off, and no setting of the host
+    // that a receipt covers may reach the script.
     for (var, _) in std::env::vars_os() {
-        if var.to_string_lossy().starts_with("RUSTATA_") {
+        if is_receipt_input(&var.to_string_lossy()) {
             cmd.env_remove(var);
         }
     }
@@ -1435,17 +1452,7 @@ impl HookRig {
             std::env::var("PATH").unwrap_or_default()
         );
         let home = self.home.path().display().to_string();
-        // rustup sets CARGO_HOME for test programs, and it would win over the private HOME.
-        let cargo_home = format!("{home}/.cargo");
-        let mut all = vec![
-            ("PATH", path.as_str()),
-            ("HOME", home.as_str()),
-            ("CARGO_HOME", cargo_home.as_str()),
-            // scripts/verify-workbench-release.sh runs this suite with a target folder of its own.
-            ("CARGO_TARGET_DIR", ""),
-            // Set for the whole suite when the outer push is a forced one.
-            ("RUSTATA_PREPUSH_FULL", ""),
-        ];
+        let mut all = vec![("PATH", path.as_str()), ("HOME", home.as_str())];
         all.extend_from_slice(envs);
         let log = self.tools.path().join("cargo.log");
         let _ = fs::remove_file(&log);

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "case_id": "ratio_postestimation",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": null,
+    "stdout": " 11405.575 2.808e-15         9\n .42580332 .00398704\n 74.944422\ntable [b se t pvalue ll ul df crit eform] [_ratio_1]\n 1.0767853\n .0109863\n 98.011601\n 2.873e-84\n 1.0585001\n 1.0950706\n 79\n 1.6643714\n 0\n 1.0767853 .00542524\n 1.0804108 .02484552\n .00390346\n .00259384 .04151631\ntable [b se t pvalue ll ul df crit eform] [c.r1@0bn.g c.r1@1.g c.r1@2.g]\n 1.0768478 1.0804108 1.0778169\n .0166563 .02570148 .02484552\n 64.651062 42.036917 43.380733\n 3.644e-12 1.130e-10 8.794e-11\n 1.053582 1.0445106 1.0431123\n 1.1001136 1.116311 1.1125215\n 8 8 8\n 1.3968153 1.3968153 1.3968153\n 0 0 0\n 120.69594\n 183.13037\nb_mi 1.0736088         3\ndf_mi   43.1768 77.073171\nfmi_mi .11158951         0\n",
+    "output_files": {},
+    "completed": true
+  }
+}

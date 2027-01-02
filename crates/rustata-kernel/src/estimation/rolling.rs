@@ -17,9 +17,11 @@ use crate::estimation::bootstrap::{
     SavingSpec, canonical_bootstrap_cmdname, evaluate_stats, find_top_level, name_expressions,
     parse_exp_list, parse_saving, split_weight, stat_var_label,
 };
-use crate::estimation::simulate::group_stats;
+use crate::estimation::sample::extract_raw_weight_clause;
+use crate::estimation::simulate::{group_list, group_stats};
 use crate::estimation::statsby::{
-    load_programs, looks_at_other_periods, split_equations, split_prefixes,
+    list_reads_rows, load_programs, looks_at_other_periods, mask_strings, split_equations,
+    split_prefixes, weight_reads_rows,
 };
 use crate::runtime::split_command_word;
 use crate::session::{SessionError, StataScalar, StataSession};
@@ -358,7 +360,8 @@ enum Sees {
     Window,
     /// Those of the panel, for a command that may look at the periods next to the window.
     Panel,
-    /// All, for a program, which may ignore its `if` or ask for `_N`.
+    /// All, for a program, which may ignore its `if` or ask for `_N`, for a weight that counts the
+    /// rows, and for an expression in the list that reads the data.
     All,
 }
 
@@ -376,19 +379,33 @@ type Parts = (Windowed, Option<String>, Option<InRange>);
 
 impl Windowed {
     /// That with the `if` and `in`, or `None` for `eststo:` and for a command with several equations.
-    fn new(session: &StataSession, command: &str) -> Result<Option<Parts>, SessionError> {
+    fn new(
+        session: &StataSession,
+        command: &str,
+        list_reads: bool,
+    ) -> Result<Option<Parts>, SessionError> {
         let (start, _, fixed) = split_prefixes(session, command);
         let own = &command[start..fixed];
         if own.is_empty() || split_equations(own).len() > 1 {
+            let reads = |equation: &&str| {
+                let weight = extract_raw_weight_clause(&mask_strings(equation)).1;
+                weight.is_some_and(|weight| weight_reads_rows(&weight))
+            };
+            if list_reads || split_equations(own).iter().any(reads) {
+                let what = "rolling with this command and a weight or list that counts the rows";
+                return Err(SessionError::not_implemented(what));
+            }
             return Ok(None);
         }
+        let (main, options) = split_options_relocated(own)?;
+        let (main, weight) = split_weight(&main)?;
+        let weight_reads = weight.as_deref().is_some_and(weight_reads_rows);
         let sees = match session.program(split_command_word(&command[start..]).0) {
+            _ if weight_reads || list_reads => Sees::All,
             Some(_) => Sees::All,
             None if looks_at_other_periods(own) => Sees::Panel,
             None => Sees::Window,
         };
-        let (main, options) = split_options_relocated(own)?;
-        let (main, weight) = split_weight(&main)?;
         let (base, if_expr, in_range) = extract_if_in(&main)?;
         let mut behind = weight
             .map(|weight| format!(" {weight}"))
@@ -447,9 +464,12 @@ pub fn exec_rolling(
     let (main_head, opts_text) = split_options(head);
     let (exp_text, mut if_expr, mut in_range) = extract_if_in(main_head)?;
     let opts = parse_rolling_options(opts_text)?;
+    let mut parsed_items = parse_exp_list(&group_list(&exp_text, 198)?)?;
+    name_expressions(&mut parsed_items, "_stat")?;
     load_programs(session, &command)?;
+    let list_reads = list_reads_rows(session.dataset(), &parsed_items);
     let mut windowed = None;
-    if let Some((parts, own_if, own_in)) = Windowed::new(session, &command)? {
+    if let Some((parts, own_if, own_in)) = Windowed::new(session, &command, list_reads)? {
         if if_expr.is_some() && own_if.is_some() || in_range.is_some() && own_in.is_some() {
             return Err(SessionError::runtime(198, "if or in repeated"));
         }
@@ -545,9 +565,6 @@ pub fn exec_rolling(
             "start() may not be greater than end()",
         ));
     }
-
-    let mut parsed_items = parse_exp_list(&exp_text)?;
-    name_expressions(&mut parsed_items, "_stat")?;
 
     // 5. Sort the data by `(panel_var, time_var)`. Black-box Stata 19.5: `if` and `in` count on the
     //    sorted data, which stay in memory after an error too.
@@ -741,7 +758,7 @@ pub fn exec_rolling(
             }
         }
 
-        let stats = group_stats(session, &parsed_items, false)?;
+        let stats = group_stats(session, &parsed_items, false, None)?;
 
         // 8. Execute each rolling window, streaming row indices one window at a time.
         let mut out_panels: Vec<f64> = Vec::with_capacity(windows.len());
@@ -837,7 +854,7 @@ pub fn exec_rolling(
                         out_values.push(Some(vals));
                     }
                 }
-                Err(err) if err.is_interrupted() => {
+                Err(err) if err.ends_repetitions() => {
                     return Err(err);
                 }
                 Err(_) => {

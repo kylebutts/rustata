@@ -508,7 +508,7 @@ describe("the workbench", () => {
       fireEvent.click(byId(TESTIDS.runButton));
     });
     await settledEntries(1);
-    expect(script.calls("session.eval").at(-1)?.params).toEqual({ code: "display 2+2" });
+    expect(script.calls("session.eval").at(-1)?.params).toEqual({ code: "display 2+2", selection: true });
 
     // Run file: the saved file goes to session.run_file.
     await act(async () => {
@@ -550,17 +550,20 @@ describe("the workbench", () => {
     await settled(1);
     await press({ key: "Enter", ctrlKey: true });
     await settled(2);
-    expect(ran()).toEqual([{ code: "display 1" }, { code: "display 2" }]);
+    expect(ran()).toEqual([
+      { code: "display 1", selection: true },
+      { code: "display 2", selection: true },
+    ]);
 
     await press({ key: "d", ctrlKey: true });
     await settled(3);
-    expect(ran().at(-1)).toEqual({ code: "* setup\n\ndisplay 1\ndisplay 2" });
+    expect(ran().at(-1)).toEqual({ code: "* setup\n\ndisplay 1\ndisplay 2", selection: true });
 
     const from = view().state.doc.toString().indexOf("display 2");
     select(from, from + 9);
     await press({ key: "d", ctrlKey: true });
     await settled(4);
-    expect(ran().at(-1)).toEqual({ code: "display 2" });
+    expect(ran().at(-1)).toEqual({ code: "display 2", selection: true });
     expect(byId(TESTIDS.runFileButton)).toHaveAttribute(
       "title",
       "Run the whole do-file (Ctrl+Shift+Enter or Ctrl+D)",
@@ -571,7 +574,7 @@ describe("the workbench", () => {
     select(view().state.doc.length);
     await press({ key: "Enter", ctrlKey: true });
     await settled(5);
-    expect(ran().at(-1)).toEqual({ code: "* end" });
+    expect(ran().at(-1)).toEqual({ code: "* end", selection: true });
   });
 
   it("marks the failing line in the editor", async () => {

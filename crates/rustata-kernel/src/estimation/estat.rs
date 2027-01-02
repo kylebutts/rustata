@@ -47,11 +47,12 @@ use crate::estimation::ml_common::{
 };
 use crate::estimation::result::EstimationResult;
 use crate::estimation::sample::SampleIndexMap;
-use crate::estimation::survival::SweptRecords;
+use crate::estimation::survival::{SweptRecords, log_frailties};
 use crate::estimation::timeseries::{
     DeclaredSeries, PraisVce, SeriesKey, UR_PERFECT, kept_panels, not_one_panel, numbers,
     panel_numbers, prais_ols, prais_variance, read_call, time_not_set, tsset_names, ur_kept,
 };
+use crate::estimation::xb_rows::Covariance;
 use crate::parallel::{CHUNK_SIZE, for_each_task};
 use crate::runtime::ado_loader::split_option_tokens;
 use crate::runtime::expr_ext::parse_display_format;
@@ -417,13 +418,16 @@ fn estat_ic(session: &mut StataSession, args: &str) -> Result<(), SessionError> 
 }
 
 fn estat_vce(session: &mut StataSession, args: &str) -> Result<(), SessionError> {
-    let (_, opts) = split_args(args);
+    let (main, opts) = split_args(args);
     let mut corr = false;
     let (mut block, mut diag, mut lines) = (false, false, true);
     let mut format: Option<String> = None;
+    if !main.trim().is_empty() {
+        return Err(SessionError::runtime(101, "varlist not allowed"));
+    }
     for opt in split_option_tokens(opts) {
         let lower = opt.name.to_ascii_lowercase();
-        if abbrev(&lower, "correlation", 3) {
+        if abbrev(&lower, "correlation", 3) || lower == "rho" {
             corr = true;
         } else if abbrev(&lower, "covariance", 3) {
             corr = false;
@@ -460,7 +464,7 @@ fn estat_vce(session: &mut StataSession, args: &str) -> Result<(), SessionError>
                 let r = if d > 0.0 {
                     val(&v.values[i * k + j]) / d
                 } else {
-                    0.0
+                    f64::NAN
                 };
                 out.values[i * k + j] = cell(r);
             }
@@ -480,7 +484,7 @@ fn estat_vce(session: &mut StataSession, args: &str) -> Result<(), SessionError>
         };
         vce_tables(session, &v, &out, corr, block, diag, &style)
     });
-    let out = drop_base_and_omitted(&out);
+    let out = drop_base(session, &out);
     session.r_returns_mut().clear();
     session.r_returns_mut().set_matrix("V", out);
     if let Some(table) = table {
@@ -721,32 +725,58 @@ fn bn_label(pending: &mut Vec<(String, String)>, eq: &str, name: &str) -> Option
     Some(format!("{ops}bn.{var}"))
 }
 
-/// Black-box Stata 19.5 `estat vce`: base and omitted coefficients are left out, and the first
-/// remaining level of a factor whose base was dropped is labelled `#bn.var` (e.g. `2bn.g`).
-fn drop_base_and_omitted(m: &StataMatrix) -> StataMatrix {
-    let keep: Vec<usize> = (0..m.cols)
-        .filter(|&j| !is_base_or_omitted(&m.col_stripes[j].1))
+/// The level of a factor in a part of a coefficient name, the marks and time-series operators behind
+/// it, and the factor with these operators: `(2, "oL", "L.g")` for `2oL.g`.
+fn level_of(part: &str) -> Option<(u64, &str, String)> {
+    let (ops, var) = part.rsplit_once('.')?;
+    let (level, ops) = ops.split_at(ops.chars().take_while(char::is_ascii_digit).count());
+    let lags = ops.trim_start_matches("bn").trim_start_matches(['b', 'o']);
+    Some((level.parse().ok()?, ops, format!("{lags}.{var}")))
+}
+
+/// Black-box Stata 19.5 `estat vce`: base levels are left out, omitted coefficients are not. If two or
+/// more levels of a factor are left, and no `#b.` in any equation, the first one is written `#bn.`.
+fn drop_base(session: &StataSession, m: &StataMatrix) -> StataMatrix {
+    let states = CoefficientStates::new(session, &m.col_stripes);
+    let (keep, dropped): (Vec<usize>, Vec<usize>) =
+        (0..m.cols).partition(|&j| states.of(&m.col_stripes[j]) != Some(SummaryCells::Base));
+    let levels = |columns: &[usize]| -> Vec<(u64, &str, String)> {
+        let parts = columns.iter().flat_map(|&j| m.col_stripes[j].1.split('#'));
+        parts.filter_map(level_of).collect()
+    };
+    let is_base = |ops: &str| ops.starts_with('b') && !ops.starts_with("bn");
+    let without_base: HashSet<String> = (levels(&dropped).into_iter())
+        .filter_map(|(_, ops, factor)| is_base(ops).then_some(factor))
         .collect();
-    if keep.len() == m.cols {
-        return m.clone();
-    }
-    let mut pending = dropped_base_factors(&m.col_stripes);
-    let stripes: Vec<(String, String)> = keep
-        .iter()
-        .map(|&j| {
-            let (eq, name) = &m.col_stripes[j];
-            let label = bn_label(&mut pending, eq, name).unwrap_or_else(|| name.clone());
-            (eq.clone(), label)
-        })
-        .collect();
-    let k = keep.len();
-    let mut values = Vec::with_capacity(k * k);
-    for &i in &keep {
-        for &j in &keep {
-            values.push(m.values[i * m.cols + j]);
+    let mut left: HashMap<String, BTreeSet<u64>> = HashMap::new();
+    let mut with_base = HashSet::new();
+    for (level, ops, factor) in levels(&keep) {
+        if is_base(ops) {
+            with_base.insert(factor);
+        } else {
+            left.entry(factor).or_default().insert(level);
         }
     }
-    StataMatrix::new(k, k, stripes.clone(), stripes, values)
+    left.retain(|factor, levels| {
+        levels.len() > 1 && without_base.contains(factor) && !with_base.contains(factor)
+    });
+    let label = |part: &str| {
+        let marked = level_of(part).and_then(|(level, ops, factor)| {
+            let first = left.get(&factor)?.first() == Some(&level) && !ops.starts_with('b');
+            let (_, var) = part.rsplit_once('.')?;
+            first.then(|| format!("{level}bn{ops}.{var}"))
+        });
+        marked.unwrap_or_else(|| part.to_string())
+    };
+    let stripe = |&j: &usize| {
+        let (eq, name) = &m.col_stripes[j];
+        let parts: Vec<String> = name.split('#').map(label).collect();
+        (eq.clone(), parts.join("#"))
+    };
+    let stripes: Vec<(String, String)> = keep.iter().map(stripe).collect();
+    let k = keep.len();
+    let cells = (keep.iter()).flat_map(|&i| keep.iter().map(move |&j| m.values[i * m.cols + j]));
+    StataMatrix::new(k, k, stripes.clone(), stripes, cells.collect())
 }
 
 fn numeric_at(session: &StataSession, var: &str, row: usize) -> Option<f64> {
@@ -2475,6 +2505,9 @@ struct OlsDiagData {
     has_cons: bool,
     yhat: Vec<f64>,
     resid: Vec<f64>,
+    /// The residual of every row, if the outcome and the fitted values are the same number in all
+    /// rows, apart from rounding.
+    only_residual: Option<f64>,
     /// Residual variance `e(rss) / N` of the fit, which stays when the data change.
     s2: f64,
     /// Whether today's data still give every value of the design, and valid factor levels.
@@ -2774,7 +2807,16 @@ fn extract_ols_diag_inner(
     }
     let resid: Vec<f64> = y.iter().zip(&yhat).map(|(yi, yh)| yi - yh).collect();
     let rss = e_scalar(session, "rss").unwrap_or_else(|| wss(&resid, &weights));
+    let only_residual = || {
+        let largest = |values: &[f64]| values.iter().fold(0.0_f64, |most, v| most.max(v.abs()));
+        let rounding = 1e-15 * (largest(&yhat) + largest(&y));
+        let first = *resid.first()?;
+        let is_same = resid.iter().all(|r| (r - first).abs() <= rounding);
+        is_same.then_some(if first.abs() <= rounding { 0.0 } else { first })
+    };
+    let is_constant = y.windows(2).all(|pair| pair[0] == pair[1]);
     Ok(OlsDiagData {
+        only_residual: is_constant.then(only_residual).flatten(),
         s2: rss / e_scalar(session, "N").unwrap_or(n_eff),
         values: sample.and(values),
         levels: check_design_levels(ds, &model.design, &sample_rows),
@@ -3989,7 +4031,7 @@ fn estat_imtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
 /// when the active estimation command is not `stcox`/`cox` (whereas `estat phtest` returns `r(321)`).
 pub fn exec_stphtest(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
     let e_cmd = session.e_returns().get_macro("cmd").unwrap_or("");
-    if e_cmd != "cox" && e_cmd != "stcox" {
+    if !matches!(e_cmd, "cox" | "stcox" | "stcox_fr") {
         return Err(SessionError::runtime(301, "last estimates not found"));
     }
     estat_phtest(session, rest)
@@ -3998,11 +4040,15 @@ pub fn exec_stphtest(session: &mut StataSession, rest: &str) -> Result<(), Sessi
 /// Grambsch & Therneau (1994) proportional-hazards test (`estat phtest`) after `stcox`.
 fn estat_phtest(session: &mut StataSession, args: &str) -> Result<(), SessionError> {
     let e_cmd = session.e_returns().get_macro("cmd").unwrap_or("");
-    if e_cmd != "cox" && e_cmd != "stcox" {
+    if !matches!(e_cmd, "cox" | "stcox" | "stcox_fr") {
         return Err(SessionError::runtime(
             321,
             "estat phtest is only valid after stcox",
         ));
+    }
+    if session.dataset().characteristic("_dta", "_dta") != Some("st") {
+        let message = "data not st; use stset to declare";
+        return Err(SessionError::runtime(119, message));
     }
     if session
         .e_returns()
@@ -4034,6 +4080,17 @@ fn estat_phtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
         } else {
             return Err(SessionError::option_not_allowed(&opt.name));
         }
+    }
+    if [log_time, rank_time, km_time]
+        .into_iter()
+        .filter(|&on| on)
+        .count()
+        > 1
+    {
+        return Err(SessionError::runtime(
+            198,
+            "only one of log, rank and km is allowed",
+        ));
     }
     let e_wtype = session
         .e_returns()
@@ -4127,6 +4184,7 @@ fn estat_phtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
     let mut rows: Vec<ObsRow> = Vec::new();
     // The `k` covariates of every row.
     let mut x: Vec<f64> = Vec::new();
+    let frailty = log_frailties(session, model, &sample)?;
     let mut design_rows = model.design.rows(ds);
     for (r_idx, &in_s) in sample.iter().enumerate() {
         if !in_s {
@@ -4153,6 +4211,7 @@ fn estat_phtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
                 _ => None,
             })
             .unwrap_or(0.0);
+        let off = off + frailty.as_ref().map_or(0.0, |nu| nu[r_idx]);
         let mut stratum = Vec::with_capacity(strata_cols.len());
         for sc in &strata_cols {
             let atom = match sc.data().get(r_idx) {
@@ -4373,15 +4432,10 @@ fn estat_phtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
     let p_global = chi2_tail(df, chi2_global.max(0.0));
 
     let phtest_mat = if detail {
-        let mut pht = Vec::with_capacity(k * 4);
-        let mut rnames = Vec::with_capacity(k);
+        // Black-box: omitted terms have a row without results.
+        let rnames: Vec<String> = model.stripes.iter().map(|(_, s)| s.clone()).collect();
+        let mut pht = [f64::NAN, f64::NAN, 1.0, f64::NAN].repeat(rnames.len());
         for j in 0..k {
-            let name = model
-                .stripes
-                .get(active_cols[j])
-                .map(|(_, s)| s.clone())
-                .unwrap_or_else(|| format!("x{}", j + 1));
-            rnames.push(name);
             // Scaled Schoenfeld residual for covariate j: `(m * V * s_i)_j`.
             let v_j: Vec<f64> = v_mat[j * k..(j + 1) * k].iter().map(|v| mf * v).collect();
             let scaled_j: Vec<f64> = schoenfeld
@@ -4405,10 +4459,8 @@ fn estat_phtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
             } else {
                 f64::NAN
             };
-            pht.push(rho);
-            pht.push(c2_j);
-            pht.push(1.0);
-            pht.push(chi2_tail(1.0, c2_j.max(0.0)));
+            let row = [rho, c2_j, 1.0, chi2_tail(1.0, c2_j.max(0.0))];
+            pht[4 * active_cols[j]..][..4].copy_from_slice(&row);
         }
         Some(plain_matrix(
             &rnames,
@@ -4628,15 +4680,45 @@ fn estat_ovtest(session: &mut StataSession, args: &str) -> Result<(), SessionErr
     Ok(())
 }
 
+/// Whether the products of each zero of `columns` with cells of `a` are zeros, so that a sum needs
+/// only the others.
+fn zeros_add_nothing(columns: &[Vec<f64>], a: &[f64]) -> bool {
+    let largest = |cells: &[f64]| cells.iter().fold(0.0_f64, |max, cell| max.max(cell.abs()));
+    let largest_x = columns.iter().map(|x| largest(x)).fold(0.0, f64::max);
+    (largest_x * largest(a)).is_finite() && a.iter().all(|cell| cell.is_finite())
+}
+
 /// `x' A x` for every row `x` of `columns`, with `a` stored by rows. The terms of a row are added
-/// in the order of the elements of `a`.
-fn row_quadratic_forms(columns: &[Vec<f64>], a: &[f64]) -> Vec<f64> {
+/// in the order of the elements of `a`. `skip_zeros` leaves out those of the zeros of a row.
+fn row_quadratic_forms(columns: &[Vec<f64>], a: &[f64], skip_zeros: bool) -> Vec<f64> {
     const ROWS: usize = 256;
+    // A term from a list takes as long as this many from a block of rows.
+    const LIST: f64 = 8.0;
     let n = columns.first().map_or(0, Vec::len);
     let mut out = vec![0.0; n];
+    let forms = Covariance::new(a, columns.len());
+    let mut lists = vec![Vec::new(); ROWS];
     for (block, out) in out.chunks_mut(ROWS).enumerate() {
         let start = block * ROWS;
         let rows = start..start + out.len();
+        if skip_zeros {
+            let count = |x: &Vec<f64>| x[rows.clone()].iter().filter(|&&x| x != 0.0).count();
+            let found: usize = columns.iter().map(count).sum();
+            // The rows have at least as many terms as if each had the same number of cells.
+            if (found as f64).powi(2) * LIST < (out.len() as f64 * columns.len() as f64).powi(2) {
+                lists.iter_mut().for_each(Vec::clear);
+                for (c, x) in columns.iter().enumerate() {
+                    let cells = lists.iter_mut().zip(&x[rows.clone()]);
+                    for (list, &x) in cells.filter(|&(_, &x)| x != 0.0) {
+                        list.push((c, x));
+                    }
+                }
+                for (sum, list) in out.iter_mut().zip(&lists) {
+                    *sum = forms.quad_form(list, &[]);
+                }
+                continue;
+            }
+        }
         for (left, weights) in columns.iter().zip(a.chunks(columns.len())) {
             for (right, &weight) in columns.iter().zip(weights) {
                 let factors = left[rows.clone()].iter().zip(&right[rows.clone()]);
@@ -4647,6 +4729,16 @@ fn row_quadratic_forms(columns: &[Vec<f64>], a: &[f64]) -> Vec<f64> {
         }
     }
     out
+}
+
+/// The cells that are not zero, with their rows, if they are few.
+fn few_cells(column: &[f64]) -> Option<Vec<(usize, f64)>> {
+    let cells = column.iter().copied().enumerate();
+    let cells: Vec<_> = cells
+        .filter(|&(_, x)| x != 0.0)
+        .take(column.len() / 8 + 1)
+        .collect();
+    (cells.len() <= column.len() / 8).then_some(cells)
 }
 
 /// `dfbeta [varlist] [, stub(name)]`: generate leave-one-out DFBETA influence variables
@@ -4987,14 +5079,21 @@ pub fn exec_dfbeta(session: &mut StataSession, rest: &str) -> Result<(), Session
         next_idx += 1;
     }
 
-    let leverages = row_quadratic_forms(&x_cols, &xtx_inv);
+    let skip_zeros = zeros_add_nothing(&x_cols, &xtx_inv);
+    let leverages = row_quadratic_forms(&x_cols, &xtx_inv, skip_zeros);
+    let few = |x: &Vec<f64>| few_cells(x).filter(|_| skip_zeros);
+    let few_x: Vec<_> = x_cols.iter().map(few).collect();
     let mut scores = vec![0.0; n];
     for (k_col, var_label) in target_indices {
         let diag_kk = xtx_inv[k_col * p + k_col];
         let denom_scale = diag_kk.max(0.0).sqrt();
         let mut full_vals = vec![crate::dataset::PackedFloat::MISSING_DOT; total_obs];
         scores.fill(0.0);
-        for (column, &weight) in x_cols.iter().zip(&xtx_inv[k_col * p..]) {
+        for ((column, few), &weight) in x_cols.iter().zip(&few_x).zip(&xtx_inv[k_col * p..]) {
+            if let Some(cells) = few {
+                cells.iter().for_each(|&(i, x)| scores[i] += weight * x);
+                continue;
+            }
             for (score, &x) in scores.iter_mut().zip(column) {
                 *score += weight * x;
             }
@@ -5428,7 +5527,7 @@ fn estat_bgodfrey(session: &mut StataSession, args: &str) -> Result<(), SessionE
         }
     }
 
-    let diag = extract_ols_diag(session, "estat bgodfrey")?;
+    let mut diag = extract_ols_diag(session, "estat bgodfrey")?;
     if !diag.wtype.is_empty() && diag.wtype != "aweight" && diag.wtype != "fweight" {
         return Err(SessionError::runtime(
             101,
@@ -5442,6 +5541,12 @@ fn estat_bgodfrey(session: &mut StataSession, args: &str) -> Result<(), SessionE
         ));
     }
     diag.check(true)?;
+    // The constant of the auxiliary regression explains equal residuals exactly. What the sums leave
+    // is only rounding, and Stata has no test then.
+    let only_residual = diag.only_residual.filter(|_| diag.has_cons);
+    if let Some(residual) = only_residual {
+        diag.resid.fill(residual);
+    }
     // Reject multi-panel data (`xtset id t`) with `r(459)`, matching Stata `estat bgodfrey`.
     let (period, obs_times) = sample_keys(session.dataset(), &diag.sample_rows)?;
     let (periods, obs) = Periods::new(obs_times.iter().copied().zip(0..).collect());
@@ -5505,10 +5610,10 @@ fn estat_bgodfrey(session: &mut StataSession, args: &str) -> Result<(), SessionE
         } else {
             y_aux.iter().map(|&y| y * y).sum()
         };
-        let r2 = if tss > 0.0 {
+        let r2 = if tss > 0.0 && only_residual.is_none() {
             (1.0 - rss / tss).clamp(0.0, 1.0)
         } else {
-            0.0
+            f64::NAN
         };
         let chi2 = (n_aux as f64) * r2;
         let df_f = p as f64;
@@ -5520,6 +5625,7 @@ fn estat_bgodfrey(session: &mut StataSession, args: &str) -> Result<(), SessionE
         } else {
             (0.0, chi2_tail(df_f, chi2))
         };
+        let p_val = if r2.is_nan() { f64::NAN } else { p_val };
         chi2_vals.push(chi2);
         f_vals.push(f_stat);
         df_vals.push(df_f);
@@ -5545,11 +5651,16 @@ fn estat_bgodfrey(session: &mut StataSession, args: &str) -> Result<(), SessionE
         session.write_output_line(
             "-------------+-------------------------------------------------------------",
         );
+        let shown = |x: f64, digits: usize| match x.is_nan() {
+            true => ".".to_string(),
+            false => format!("{x:.digits$}"),
+        };
         for i in 0..lags.len() {
-            let stat = if small { f_vals[i] } else { chi2_vals[i] };
+            let stat = shown(if small { f_vals[i] } else { chi2_vals[i] }, 3);
+            let p_val = shown(p_vals[i], 4);
             session.write_output_line(&format!(
-                "       {:>4}  |     {:>10.3}            {:>4}                 {:>7.4}",
-                lags[i], stat, lags[i], p_vals[i]
+                "       {:>4}  |     {stat:>10}            {:>4}                 {p_val:>7}",
+                lags[i], lags[i]
             ));
         }
         session.write_output_line(
@@ -5568,7 +5679,7 @@ fn estat_bgodfrey(session: &mut StataSession, args: &str) -> Result<(), SessionE
             vals.len(),
             vec![(String::new(), "r1".to_string())],
             cols,
-            vals.iter().copied().map(MatrixCell::Finite).collect(),
+            vals.iter().map(|&v| cell(v)).collect(),
         )
     };
     let begins = |place: &&usize| periods.earlier(**place, 1, period).is_none();
@@ -12681,7 +12792,7 @@ fn estat_sargan(session: &mut StataSession, _args: &str) -> Result<(), SessionEr
 mod tests {
     use super::{
         AuxColumn, AuxDesign, OLD_LOOPS, aux_ols_basis, aux_ols_fit, aux_ols_fit_products,
-        aux_ols_fit_w, dot, vifs_at_once,
+        aux_ols_fit_w, dot, few_cells, row_quadratic_forms, vifs_at_once, zeros_add_nothing,
     };
     use crate::session::{CancelToken, StataSession};
 
@@ -12698,6 +12809,66 @@ mod tests {
 
     fn sum(a: &[f64], b: &[f64], factor: f64) -> Vec<f64> {
         a.iter().zip(b).map(|(a, b)| a + factor * b).collect()
+    }
+
+    #[test]
+    fn quadratic_forms_without_the_zeros_have_the_bits_of_all_terms() {
+        // Dummies, few and many columns without zeros, a block that is not full.
+        for (n, dense, dummies) in [
+            (700, 2, 40),
+            (600, 9, 3),
+            (257, 12, 0),
+            (1, 1, 1),
+            (300, 0, 5),
+        ] {
+            let p = dense + dummies;
+            let mut x: Vec<Vec<f64>> = (0..dense).map(|c| noise(n, c as u64 + 1)).collect();
+            x.extend((0..dummies).map(|d| {
+                let is_here = |i: usize| f64::from(i * 31 % (dummies + 1) == d);
+                (0..n).map(is_here).collect()
+            }));
+            let a = noise(p * p, 77);
+            assert!(zeros_add_nothing(&x, &a));
+            let all = row_quadratic_forms(&x, &a, false);
+            let few = row_quadratic_forms(&x, &a, true);
+            for (i, (all, few)) in all.iter().zip(&few).enumerate() {
+                let cells = (0..p).flat_map(|l| (0..p).map(move |r| (l, r)));
+                let plain = cells.fold(0.0, |sum, (l, r)| sum + x[l][i] * a[l * p + r] * x[r][i]);
+                assert_eq!(
+                    all.to_bits(),
+                    plain.to_bits(),
+                    "row {i} of {n}, {p} columns"
+                );
+                assert_eq!(
+                    few.to_bits(),
+                    plain.to_bits(),
+                    "row {i} of {n}, {p} columns"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn zeros_count_where_their_products_are_not_zero() {
+        let x = [vec![0.0, 1e200], vec![1.0, 0.0]];
+        assert!(zeros_add_nothing(&x, &[1.0, 2.0, 2.0, 1e100]));
+        // 1e200 * 1e150 is no number any more.
+        assert!(!zeros_add_nothing(&x, &[1.0, 2.0, 2.0, 1e150]));
+        assert!(!zeros_add_nothing(&x, &[1.0, 2.0, 2.0, f64::NAN]));
+        assert!(!zeros_add_nothing(&x, &[1.0, 2.0, 2.0, f64::INFINITY]));
+    }
+
+    #[test]
+    fn few_cells_are_at_most_an_eighth() {
+        let column = |cells: &[usize]| -> Vec<f64> {
+            (0..16).map(|i| f64::from(cells.contains(&i))).collect()
+        };
+        assert_eq!(few_cells(&column(&[])), Some(Vec::new()));
+        assert_eq!(
+            few_cells(&column(&[3, 15])),
+            Some(vec![(3, 1.0), (15, 1.0)])
+        );
+        assert_eq!(few_cells(&column(&[3, 8, 15])), None);
     }
 
     fn at_once(cols: &[Vec<f64>], w: &[f64], sorted: bool) -> Vec<Option<f64>> {

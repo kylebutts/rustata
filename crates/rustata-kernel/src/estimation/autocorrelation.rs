@@ -58,8 +58,19 @@ impl Series {
         self.values.len()
     }
 
+    /// Whether all observations are the same number, so that no correlation exists. The sums below
+    /// don't show it: the mean of a number like 0.1 has a rounding error, and then the variance is
+    /// tiny instead of zero.
+    pub(crate) fn is_constant(&self) -> bool {
+        self.values.windows(2).all(|pair| pair[0] == pair[1])
+    }
+
     /// The autocorrelations of the lags 1 to `lags`, which is less than the number of observations.
+    /// NaN for a constant, and for a lag without any pair.
     pub(crate) fn autocorrelations(&self, lags: usize) -> Vec<f64> {
+        if self.is_constant() {
+            return vec![f64::NAN; lags];
+        }
         let mean = self.values.iter().sum::<f64>() / self.len() as f64;
         let total: f64 = self.values.iter().map(|&y| (y - mean).powi(2)).sum();
         let centered: Vec<f64> = self.values.iter().map(|&y| y - mean).collect();
@@ -102,12 +113,16 @@ impl Series {
     }
 
     /// The last coefficient of the regression on the first `k` lags and a constant, for `k` from 1 to
-    /// `lags`, as `solve` finds it. NaN if it finds none, or if there are too few observations.
+    /// `lags`, as `solve` finds it. NaN if it finds none, if there are too few observations, and for
+    /// a constant.
     pub(crate) fn partial_autocorrelations(
         &self,
         lags: usize,
         solve: impl Fn(&LagSums) -> Option<f64>,
     ) -> Vec<f64> {
+        if self.is_constant() {
+            return vec![f64::NAN; lags];
+        }
         let mut found = Vec::with_capacity(lags);
         while found.len() < lags {
             let first = found.len() + 1;
@@ -351,6 +366,29 @@ mod tests {
                 assert_eq!(has_enough, last == k as f64, "{k}");
             }
         }
+    }
+
+    /// Stata shows `(n - 1) / n` and the like for some constants and lengths, such as 0.1 three times,
+    /// where its mean is not the constant. There is no correlation in these either.
+    #[test]
+    fn a_constant_of_any_length_has_no_correlations() {
+        for constant in [0.1, 1.0 / 3.0, f64::from(0.1_f32), 1e10 + 0.1, -2.7, 0.0] {
+            for n in 2..60 {
+                let series = Series::new((0..n).map(|t| (t + t / 7, constant)));
+                let lags = n as usize - 1;
+                let all = series.autocorrelations(lags);
+                let partial = series.partial_autocorrelations(lags, |_| Some(0.0));
+                assert_eq!((all.len(), partial.len()), (lags, lags));
+                assert!(
+                    all.iter().chain(&partial).all(|r| r.is_nan()),
+                    "{constant} {n}"
+                );
+            }
+        }
+        // One other number, however close, is a variance.
+        let other = |t: i64| if t == 4 { 0.1_f64.next_up() } else { 0.1 };
+        let series = Series::new((0..9).map(|t| (t, other(t))));
+        assert!(series.autocorrelations(3).iter().all(|r| r.is_finite()));
     }
 
     #[test]

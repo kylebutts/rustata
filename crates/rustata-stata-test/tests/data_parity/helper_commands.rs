@@ -497,3 +497,168 @@ clear
 "#,
     );
 }
+
+/// Parentheses, lists of steps, `_all` and tabs in the list of a loop and of `tsunab`.
+#[test]
+fn lists_check_parentheses_and_blanks() {
+    check(
+        "lists_check_parentheses_and_blanks",
+        r#"
+program loop
+    global seen
+    foreach v of varlist `0' {
+        global seen $seen <`v'>
+    }
+end
+program try
+    args list
+    capture loop `list'
+    local rc = _rc
+    local out
+    capture tsunab out : `list'
+    display `"`list' -> `rc' $seen | "' _rc " `out'"
+end
+quietly set obs 8
+generate id = ceil(_n / 4)
+generate time = mod(_n - 1, 4) + 1
+generate x = _n
+generate y = _n
+generate z = _n
+quietly xtset id time
+program lists
+    foreach list in "x(y)" "x(L.y)" "x (y)" "(x)y" "(x)(y)" "x(y) z" "(x)L.y" "L.x(y)" "L.x (y)" "L.(x)(y)" "L.(x)y" "(L.x)y" "(x(y))" "((x) (y))" "((x)y)" "() x" "x*(y)" "(x*)(y)" "_all(x)" "(x-y)" "L(1 2)(x y)" "L(1/2)(x)" "L(1(1)3).y" "L(-2(1)2).y" "L(1(1)3).(x y)" "L(1(1)3)(x y)" "L(0(2)4).y z" "L(1(1)2 4).y" "L(1(1)2).D.y" "D.L(1(1)2).y" "L(1(1)2)D.y" "L(3(-1)1).y" "L(-1/2)(x y)" "L((1)).y" {
+        try "`list'"
+    }
+    foreach code in 9 10 13 {
+        local blank = char(`code')
+        foreach list in "L(@1/2).y" "L(1/2@).y" "L(1/2).(x@y)" "x@y" "L(@-1/2).y" {
+            capture loop `=subinstr("`list'", "@", "`blank'", 1)'
+            local rc = _rc
+            capture tsunab out : `=subinstr("`list'", "@", "`blank'", 1)'
+            display "`code' `list' `rc' " _rc
+        }
+    }
+    foreach pass in 1 2 3 {
+        foreach list in "_all" "L._all" "(L._all)" "(L.(D._all))" "L.(_all.y)" "L.(D._all)" "L.(x _all)" "(_all L.x)" "L(1/2)._all" "(x L._all)" "((L._all))" {
+            try "`list'"
+        }
+        if `pass' < 3 generate _all`pass' = _n
+    }
+    foreach list in "x - y(z)" "x- y(z)" "x -y(z)" "id x - y(z)" "x y(z)" {
+        capture loop `list'
+        display "`list' " _rc " $seen"
+    }
+end
+lists
+clear
+"#,
+    );
+}
+
+#[test]
+fn time_settings_in_words() {
+    check(
+        "time_settings_in_words",
+        r#"
+program show
+    args what rc
+    display `"`what' `rc' "' _continue
+    if `rc' display
+    else display (r(tdelta)) " <`r(tdeltas)'> <`r(tmins)'> <`r(tmaxs)'> <`r(tsfmt)'> <`r(unit)'> <`r(unit1)'> <`r(timevar)'> <`r(panelvar)'> " (r(tmin)) " " (r(gaps))
+end
+quietly set obs 4
+generate byte id = 1
+generate int t = _n * 2
+generate double c = 1e12 + 604800000 * _n
+format c %tc
+program units
+    foreach unit in "1 hour" "2 hours" "1 min" "30 minutes" "10 secs" "1 week" "0.5 hours" "(1/3) mins" "1 hour 30 minutes" "30 secs 1 min" "1 hour 30" "1 hour(2) mins" "(1)hour" "1e3" "61000" "1" "" "1 ms" "1 hr" "1hour" "30 1 hour" "1 month" "1.5" "0 hours" "-1 hour" "0.0005 secs" "4.35 mins" "hour" "1 hours hours" "(.) hours" "2 weeks" {
+        capture tsset c, delta(`unit')
+        show "c `unit'" `=_rc'
+    }
+    foreach format in %td %tw %tm %tq %th %ty %tg %9.0g %8.2f %tC %-9.0f %d {
+        format t `format'
+        foreach unit in "2 days" "1 week" "2 months" "2 quarter" "2 halfyears" "2 years" "2 units" "2" "4" "2 hours" "1 secs" {
+            capture tsset t, delta(`unit')
+            show "`format' `unit'" `=_rc'
+        }
+        capture tsset t, generic
+        show "`format' generic" `=_rc'
+        display "`: format t'"
+    }
+end
+units
+program again
+    foreach panel in "" id {
+        foreach option in daily "format(%ty)" "delta(1)" noquery "delta()" "delta(2) weekly" "delta(3)" "clocktime delta(.002 secs)" {
+            format t %9.0g
+            quietly tsset `panel' t, delta(2)
+            capture tsset, `option'
+            show "`option'" `=_rc'
+            capture tsset
+            show "then" `=_rc'
+        }
+    }
+    quietly xtset id t
+    foreach option in daily "delta(2)" noquery "format(%td)" {
+        capture xtset, `option'
+        show "xtset, `option'" `=_rc'
+        capture xtset id, `option'
+        show "xtset id, `option'" `=_rc'
+    }
+    capture tsset t, clear
+    show "clear" `=_rc'
+    capture tsset t, delta(1) delta(2)
+    show "twice" `=_rc'
+    foreach command in "tsset t, delta" "tsset, delta" "xtset id t, del" "xtset none" "xtset id none" "xtset, daily" "xtset id, daily" "xtset id t, other" "xtset id id" "tsset none" {
+        quietly count
+        capture `command'
+        display "`command' " _rc " " r(N)
+    }
+    quietly format t %tbnone
+    foreach unit in "2 days" "1 day" 2 {
+        capture tsset t, delta(`unit')
+        display "business `unit' " _rc " " r(tdelta)
+    }
+end
+again
+format t %td
+tsset id t, delta(2)
+xtset id
+quietly replace id = 2 in 4
+xtset id t, delta(2)
+xtset id c, delta(1 week)
+format t %9.0g
+quietly replace t = . in 1/4
+capture tsset t
+show "missing" `=_rc'
+display r(tmax)
+clear
+"#,
+    );
+}
+
+#[test]
+fn transposed_numbers_stay_numbers() {
+    check(
+        "transposed_numbers_stay_numbers",
+        r#"
+scalar S = 3
+matrix A = (1, 2 \ 3, 4)
+matrix b = (1, 2)
+program try
+    foreach place in "" "[1,2]" {
+        matrix B = J(2, 2, 0)
+        capture matrix B`place' = $E
+        display "$E `place' " _rc
+        if !_rc display rowsof(B) "x" colsof(B) " " B[1, 1] " " B[1, colsof(B)] " " B[rowsof(B), 1]
+    }
+end
+foreach e in ".3/.4'" "3'/4'" "S/S'" "S'/S'" "3'^2" "3^2'" "A/3'" "A[1,2]'/A[2,2]'" "(.3/.4', 1)" "b'/2'" "1/(2)'" "1/(1+1)'" "1/b[1,2]''" "sqrt(4')" "J(1, 2', 1)" "!3'" "2>1'" ".'/2" "1/b'" "1/A[1,1..2]'" "b'^2" "1/(b*b')'" {
+    global E "`e'"
+    try
+}
+clear
+"#,
+    );
+}

@@ -29,7 +29,8 @@ fn a_two_way_table_with_many_cells_is_not_quadratic() {
     assert!((r(&s, "taub") - taub.sqrt()).abs() < 1e-12);
 }
 
-/// `tabulate`, `tabi` and `estpost tabulate` agree; `aweight` gives counts that are not whole.
+/// `tabulate`, `tabi` and `estpost tabulate` agree. Black-box Stata 19.5: no such statistics with
+/// `aweight`, also where all weights are the same.
 #[test]
 fn gamma_and_taub_agree_between_the_commands() {
     let mut s = StataSession::new(".");
@@ -42,6 +43,8 @@ gen fw = 2
 ",
     )
     .unwrap();
+    let weighted = s.run_script("quietly tabulate a b [aw = half], gamma taub\n");
+    assert_eq!(weighted.unwrap_err().rc(), 406);
     let mut results = |command: &str| -> Vec<f64> {
         s.run_script(command).unwrap();
         let value = |name: &str| {
@@ -52,10 +55,6 @@ gen fw = 2
         ["gamma", "ase_gam", "taub", "ase_taub"].map(value).to_vec()
     };
     let plain = results("quietly tabulate a b, gamma taub\n");
-    assert_eq!(
-        plain,
-        results("quietly tabulate a b [aw = half], gamma taub\n")
-    );
     let typed = "quietly tabulate a b, matcell(c)
 local cells
 forvalues i = 1/`=rowsof(c)' {

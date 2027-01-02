@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "case_id": "panel_options_beside_noquery_and_clear",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 6,
+      "variables": [
+        {
+          "name": "id",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "t",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 3.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [
+        "id",
+        "t"
+      ],
+      "unordered_tie_keys": null
+    },
+    "stdout": "xtset id t, q noq | 198 %9.0g  \ntsset id t, q noq | 198 %9.0g  \nxtset id, q noq | 101 %9.0g  \nxtset id t, noqu quarterly | 198 %9.0g  \ntsset id t, noqu quarterly | 198 %9.0g  \nxtset id, noqu quarterly | 101 %9.0g  \nxtset id t, q noquery | 0 %tq t id\ntsset id t, q noquery | 0 %tq t id\nxtset id, q noquery | 101 %9.0g  \nxtset id t, y noq | 0 %ty t id\ntsset id t, y noq | 0 %ty t id\nxtset id, y noq | 101 %9.0g  \nxtset id t, clear noq | 101 %9.0g  \ntsset id t, clear noq | 101 %9.0g  \nxtset id, clear noq | 101 %9.0g  \nxtset id t, clear clear | 198 %9.0g  \nxtset, noq | 198 %9.0g t id\ntsset, noq | 0 %9.0g t id\nxtset, q noq | 198 %9.0g t id\ntsset, q noq | 198 %9.0g t id\nxtset, clear noq | 198 %9.0g t id\ntsset, clear noq | 198 %9.0g t id\nxtset, clear noquery | 198 %9.0g t id\ntsset, clear noquery | 198 %9.0g t id\nxtset, clear clear | 198 %9.0g t id\ntsset, clear clear | 198 %9.0g t id\nxtset, clear | 0 %9.0g  \ntsset, clear | 0 %9.0g  \n",
+    "output_files": {},
+    "completed": true
+  }
+}

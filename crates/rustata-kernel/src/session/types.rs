@@ -474,6 +474,13 @@ impl StataMatrix {
         };
         self
     }
+
+    /// A copy without the cells.
+    pub(crate) fn without_cells(&self) -> Self {
+        let (rows, columns) = (self.row_stripes.clone(), self.col_stripes.clone());
+        Self::new(self.rows, self.cols, rows, columns, Vec::new())
+            .with_notes(&self.notes.rows, &self.notes.cols)
+    }
 }
 
 /// Structured return namespace (`r()`, `e()`, or `s()`).
@@ -533,6 +540,24 @@ impl ReturnStore {
         self.fit_notes = OnceLock::new();
         self.is_from_file = false;
         self.from_before = false;
+    }
+
+    /// A copy whose matrices have no cells.
+    pub(super) fn without_cells(&self) -> Self {
+        let matrices = self.matrices.iter();
+        Self {
+            scalars: self.scalars.clone(),
+            macros: self.macros.clone(),
+            matrices: matrices
+                .map(|(name, matrix)| (name.clone(), matrix.without_cells()))
+                .collect(),
+            scalar_order: self.scalar_order.clone(),
+            etable_display_level: self.etable_display_level,
+            etable_display_eform: self.etable_display_eform,
+            fit_notes: self.fit_notes.clone(),
+            is_from_file: self.is_from_file,
+            from_before: self.from_before,
+        }
     }
 
     /// Marks the results as those from before the run of a program that is watched, or not.
@@ -670,6 +695,14 @@ impl ReturnStore {
     #[must_use]
     pub fn get_matrix(&self, name: &str) -> Option<&StataMatrix> {
         self.matrices.get(name)
+    }
+
+    /// The macro `name`, if its text is a number. Black-box Stata 19.5: `test`, `margins` and
+    /// `pwcompare` take `e(df_r)` from a program's `ereturn local` too.
+    #[must_use]
+    pub fn macro_number(&self, name: &str) -> Option<f64> {
+        let number: f64 = self.get_macro(name)?.trim().parse().ok()?;
+        number.is_finite().then_some(number)
     }
 
     /// Look up either a numeric/string scalar or a return macro as a `StataScalar`.
@@ -841,6 +874,14 @@ impl SessionError {
     #[must_use]
     pub fn option_not_allowed(name: &str) -> Self {
         Self::runtime(198, format!("option {name} not allowed"))
+    }
+
+    /// Whether a command that runs another one many times has to stop, and not only count this run
+    /// as a failed one: an interruption, or random numbers that Stata would have drawn.
+    pub(crate) fn ends_repetitions(&self) -> bool {
+        let no_draws = rustata_mata::stdlib::random::NO_DRAWS;
+        self.is_interrupted()
+            || matches!(self, Self::NotImplemented { command, .. } if command.contains(no_draws))
     }
 
     #[must_use]

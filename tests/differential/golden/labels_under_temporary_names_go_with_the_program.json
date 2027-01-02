@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "case_id": "labels_under_temporary_names_go_with_the_program",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 2,
+      "variables": [
+        {
+          "name": "x",
+          "storage_type": {
+            "kind": "float"
+          },
+          "label": null,
+          "display_format": "%9.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {
+        "__0000": {
+          "1": "a"
+        },
+        "__A00000": {
+          "1": "b"
+        }
+      },
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "by_name 1 0 | user | 0 1 default \nby_name 2 0 | user | 0 1 default \nby_variable 1 0 | user | 0 1 default \nby_variable 2 0 | user | 0 1 default \nlonger 1 0 | user | 0 1 default \nlonger 2 0 | user | 0 1 default \nouter 1 0 | user | 0 1 default \nouter 2 0 | user | 0 1 default \nfails 1 9 | user | 0 1 default \nfails 2 9 | user | 0 1 default \npreserves 1 0 | user | 0 1 default \npreserves 2 0 | user | 0 1 default \nin_frame 1 0 | user | 0 1 default \nin_frame 2 0 | user | 0 1 default \nown_frame 1 0 | user | 0 1 default \nown_frame 2 0 | user | 0 1 default \nencodes 1 0 | user | 1 1 default \nencodes 2 0 | user | 1 1 default \nby_group 1 0 | user | 0 1 default \nby_group 2 0 | user | 0 1 default \nleaves_frame |  | 1 1 other \nfile |  | 0 1 default \nnothing |  | 0 1 default \nfile |  | 0 1 default \nloads |  | 0 1 default \nshort | temporary temporary | 0 1 default \n",
+    "output_files": {},
+    "completed": true
+  }
+}

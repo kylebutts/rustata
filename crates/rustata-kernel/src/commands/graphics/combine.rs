@@ -434,7 +434,7 @@ fn compose(
     };
     let title = joined(&gopts.title);
     let subtitle = joined(&gopts.subtitle);
-    let note = joined(&gopts.note);
+    let note = gopts.texts_below();
 
     // Header (title, subtitle, a top legend).
     let mut text = String::new();

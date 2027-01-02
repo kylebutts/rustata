@@ -7,7 +7,9 @@ use crate::dataset::{FxBuildHasher, StataNum};
 use crate::runtime::expr::{eval_inline_expr, eval_scalar_expr};
 use crate::runtime::expr_ext::stata_number;
 use crate::runtime::source::is_valid_stata_name;
-use crate::session::{Named, SessionError, StataMatrix, StataScalar, StataSession};
+use crate::session::{
+    Named, SessionError, StataMatrix, StataScalar, StataSession, format_macro_number,
+};
 
 /// Upper bound on macro substitutions while expanding one line; substituted contents are
 /// rescanned, so a self-referencing macro would otherwise never terminate.
@@ -763,7 +765,7 @@ fn stored_reference(trimmed: &str) -> &str {
 
 /// Byte offset of the `}` closing a `${...}` reference body (`text` starts just after the
 /// opening brace), honoring nested braces.
-fn matching_close_brace(text: &str) -> Option<usize> {
+pub(super) fn matching_close_brace(text: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (i, b) in text.bytes().enumerate() {
         match b {
@@ -874,7 +876,7 @@ pub(super) fn path_text(path: &Path) -> String {
     }
 }
 
-fn find_matching_local_end(source: &str) -> Option<usize> {
+pub(super) fn find_matching_local_end(source: &str) -> Option<usize> {
     let bytes = source.as_bytes();
     let mut depth = 0usize;
     let mut compound_depth = 0usize;
@@ -1211,6 +1213,7 @@ fn eval_extended_function_ro_with_overlay(
             .len()
             .to_string()),
         "ustrlen" => Ok(named_macro()?.chars().count().to_string()),
+        "_length" => graph_text_width(rest),
         "permname" => ext_permname(session, rest),
         _ if is_matrix_names_function(func) => ext_matrix_names(session, func, rest),
         "label" | "lab" | "labe" => ext_value_label(session, rest),
@@ -1288,6 +1291,119 @@ fn eval_extended_function_ro_with_overlay(
             format!("unknown extended macro function `{func}`"),
         )),
     }
+}
+
+/// How wide a graph draws the characters from the blank to `~`, in hundredths.
+#[rustfmt::skip]
+const ASCII_WIDTHS: [u8; 95] = [
+    29, 33, 35, 54, 54, 87, 65, 29, 33, 33, 38, 57, 29, 33, 29, 29, 54, 54, 54, 54, 54, 54, 54, 54,
+    54, 54, 29, 29, 57, 57, 57, 54, 95, 65, 65, 71, 71, 65, 61, 77, 71, 23, 50, 65, 54, 80, 69, 77,
+    65, 77, 69, 65, 63, 69, 65, 95, 65, 65, 61, 28, 29, 28, 49, 54, 29, 53, 53, 49, 53, 53, 29, 53,
+    53, 23, 24, 48, 24, 80, 53, 54, 54, 54, 33, 50, 28, 54, 49, 71, 47, 50, 48, 33, 31, 33, 57,
+];
+
+/// The names of characters in a graph text, each followed by its character: `{&alpha}`. Any other
+/// name is drawn as it stands.
+const GRAPH_CHARACTERS: &str = "\
+    alefsym ℵ Alpha Α alpha α amp & and ∧ ang ∠ asymp ≈ Beta Β beta β bull • bullet • cap ∩ Chi Χ \
+    chi χ clubs ♣ cong ≅ copy © crarr ↵ cup ∪ dArr ⇓ darr ↓ degree ° Delta Δ delta δ diams ♦ \
+    empty ∅ Epsilon Ε epsilon ε equiv ≡ Eta Η eta η euro € exist ∃ fnof ƒ forall ∀ frasl ⁄ \
+    function ƒ Gamma Γ gamma γ ge ≥ gt > hArr ⇔ harr ↔ hearts ♥ hellip … image ℑ infin ∞ \
+    infinity ∞ int ∫ Iota Ι iota ι isin ∈ Kappa Κ kappa κ Lambda Λ lambda λ lArr ⇐ larr ← le ≤ \
+    lowast ∗ loz ◊ lt < minus − Mu Μ mu μ nabla ∇ ne ≠ notin ∉ nsub ⊄ Nu Ν nu ν Omega Ω omega ω \
+    Omicron Ο omicron ο oplus ⊕ or ∨ otimes ⊗ part ∂ perp ⊥ Phi Φ phi φ Pi Π pi π piv ϖ \
+    plusminus ± plusmn ± Prime ″ prime ′ prod ∏ prop ∝ Psi Ψ psi ψ radic √ rArr ⇒ rarr → real ℜ \
+    reg ® Rho Ρ rho ρ sdot ⋅ Sigma Σ sigma σ sigmaf ς sim ∼ spades ♠ sqrt √ sub ⊂ sube ⊆ sum ∑ \
+    sup ⊃ supe ⊇ Tau Τ tau τ there4 ∴ Theta Θ theta θ thetasym ϑ trade ™ uArr ⇑ uarr ↑ upsih ϒ \
+    Upsilon Υ upsilon υ weierp ℘ Xi Ξ xi ξ Zeta Ζ zeta ζ";
+
+/// The characters a graph draws for a text: those of `{bf:text}`, one Greek letter for `{&alpha}`.
+fn drawn_characters(text: &str) -> Result<String, SessionError> {
+    let fonts = "bf it rm sf sup super superscript sub subscript stSans stSerif stMono stSymbol txt \
+                 text res result err error inp input cmd com hi hilite green yellow white red reset";
+    let others = "c char space hline dup title center right help helpb opt opth browse stata view \
+                  search p pstd phang pmore pin psee break cmdab bind ralign lalign col manpage";
+    let (mut drawn, mut rest) = (String::new(), text);
+    while let Some(c) = rest.chars().next() {
+        rest = &rest[c.len_utf8()..];
+        let mut depth = 1;
+        let close = rest.char_indices().find(|(_, c)| {
+            depth += i32::from(*c == '{') - i32::from(*c == '}');
+            depth == 0
+        });
+        let Some((close, _)) = close.filter(|_| c == '{') else {
+            drawn.push(c);
+            continue;
+        };
+        let inner = &rest[..close];
+        let (tag, body) = match inner.split_once(':') {
+            Some((tag, body)) => (tag.trim(), Some(body)),
+            None => (inner.trim(), None),
+        };
+        let words: Vec<&str> = GRAPH_CHARACTERS.split(' ').collect();
+        let name = inner.trim().strip_prefix('&');
+        if let Some(pair) = words.chunks(2).find(|pair| Some(pair[0]) == name) {
+            drawn.push_str(pair[1]);
+        } else if fonts.split_whitespace().any(|font| font == tag)
+            || tag.starts_with("fontface ")
+            || (tag == "ul" && body.is_some())
+            || ["ul on", "ul off"].contains(&tag)
+        {
+            drawn.push_str(&drawn_characters(body.unwrap_or_default())?);
+        } else if tag.starts_with(['*', '.'])
+            || others.split_whitespace().any(|word| {
+                // `{p = 0.05}` is a text.
+                let mut words = tag.split(' ');
+                words.next() == Some(word) && !matches!(words.next(), Some("=" | "<" | ">" | "in"))
+            })
+        {
+            let what = format!("`{{{tag}}}` in the text of `: _length`");
+            return Err(SessionError::not_implemented(what));
+        } else {
+            drawn.push(c);
+            continue;
+        }
+        rest = &rest[close + 1..];
+    }
+    Ok(drawn)
+}
+
+/// `: _length "text"`: how wide a graph draws the text, in heights of its letters. Outside ASCII
+/// and the Latin-1 letters, each byte of the text counts.
+fn graph_text_width(rest: &str) -> Result<String, SessionError> {
+    let text = match &crate::commands::split_quoted_tokens(rest)?[..] {
+        [] => return Ok("0".to_string()),
+        [one] if one.starts_with(['"', '`']) => crate::commands::unquote_stata_string(one)?,
+        [word]
+            if word
+                .chars()
+                .all(|c| c.is_alphanumeric() || "._".contains(c)) =>
+        {
+            word.clone()
+        }
+        _ => return Err(SessionError::syntax("one text in quotes required")),
+    };
+    let of_byte = |byte: u8| match byte {
+        b' '..=b'~' => i32::from(ASCII_WIDTHS[usize::from(byte - b' ')]),
+        0x80 | 0xA5 | 0xC0..=0xC5 | 0xC8..=0xCB | 0xDD => 65,
+        0xA1 => 33,
+        0xA2 | 0xE7 => 49,
+        0xA3 | 0xBF | 0xF2..=0xF6 | 0xF8..=0xFC => 54,
+        0xA4 | 0xE0..=0xE6 | 0xE8..=0xEB | 0xF0 | 0xF1 | 0xF7 | 0xFE => 53,
+        0xA6 | 0xEC..=0xEF => 23,
+        0xC7 => 71,
+        0xCC..=0xCF => 30,
+        0xD1 | 0xD9..=0xDC => 69,
+        0xD2..=0xD6 | 0xD8 => 77,
+        0xFD | 0xFF => 50,
+        _ => 66,
+    };
+    let of_char = |c: char| match u8::try_from(c) {
+        Ok(byte) => of_byte(byte),
+        Err(_) => c.encode_utf8(&mut [0; 4]).bytes().map(of_byte).sum(),
+    };
+    let hundredths: i32 = drawn_characters(&text)?.chars().map(of_char).sum();
+    Ok(format_macro_number(f64::from(hundredths) * 1.05 / 100.0))
 }
 
 /// The one name behind a macro function: r(198) without a name, r(101) with several.
@@ -2317,37 +2433,51 @@ fn ext_matrix_names(
     Ok(names.join(" "))
 }
 
-/// `: label lblname|(varname) value [maxlength] [, strict]`.
+/// `: label lblname|(varname) value [length] [, strict]` and `: label lblname|(varname) maxlength`.
+/// Black-box Stata 19.5: `length` cuts only a label, not the value that stands in for a missing one.
 fn ext_value_label(session: &StataSession, rest: &str) -> Result<String, SessionError> {
-    let (main, opts_raw) = split_options(rest);
-    let strict = opts_raw.trim().eq_ignore_ascii_case("strict");
-    let (lbl, tail) = split_word(main);
-    let (value_text, tail) = split_word(tail);
-    let max_len: Option<usize> = tail.trim().parse().ok();
+    let invalid = || SessionError::syntax("invalid syntax");
+    let (main, option) = split_options(rest);
+    let option = option.trim();
+    if !"strict".starts_with(option) {
+        return Err(SessionError::option_not_allowed(option));
+    }
     let ds = session.dataset();
-    let label_name = if let Some(var) = lbl.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
-        lookup_variable(session, var)?.value_label_name.clone()
-    } else {
-        Some(lbl.to_string())
-    };
-    let entry_bytes = label_name.as_deref().and_then(|name| {
-        let v: f64 = value_text.parse().ok()?;
-        if v.fract() != 0.0 {
-            return None;
+    let (label_name, tail) = match main.trim_start().strip_prefix('(') {
+        Some(inner) => {
+            let (var, tail) = inner.split_once(')').ok_or_else(invalid)?;
+            let var = lookup_variable(session, var.trim())?;
+            (var.value_label_name.as_deref(), tail)
         }
-        ds.value_label_entry_bytes(name, i32::try_from(v as i64).ok()?)
-    });
-    let raw: Vec<u8> = match entry_bytes {
-        Some(b) => b.to_vec(),
-        None if strict => Vec::new(),
-        None => crate::byte_text::text_to_bytes(value_text).into_owned(),
+        None => {
+            let (name, tail) = split_word(main);
+            (Some(name), tail)
+        }
     };
-    let truncated = match max_len {
-        Some(n) => crate::byte_text::truncate_label_bytes(&raw, n),
-        None => raw,
+    let (value_text, tail) = split_word(tail);
+    let length_text = tail.trim();
+    if value_text == "maxlength" && length_text.is_empty() && option.is_empty() {
+        let texts = label_name.and_then(|name| ds.value_labels().get(name));
+        let lengths = texts.into_iter().flat_map(|texts| texts.values());
+        let longest = lengths.map(|text| crate::byte_text::display_text(text).chars().count());
+        return Ok(longest.max().unwrap_or(0).to_string());
+    }
+    let value = stata_number(value_text.as_bytes()).ok_or_else(invalid)?;
+    let length = match length_text.strip_prefix('+').unwrap_or(length_text) {
+        "" if length_text.is_empty() => usize::MAX,
+        digits => digits.parse().map_err(|_| invalid())?,
     };
+    let code = crate::commands::vars_egen::label_key(value);
+    let label = label_name
+        .zip(code)
+        .and_then(|(name, code)| ds.value_label_entry_bytes(name, code));
+    let Some(label) = label else {
+        let shown = if option.is_empty() { value_text } else { "" };
+        return Ok(shown.to_string());
+    };
+    let label = crate::byte_text::truncate_label_bytes(label, length);
     // Stata drops the blanks at the end, also those that truncation leaves there.
-    let text = crate::byte_text::bytes_to_text(&truncated);
+    let text = crate::byte_text::bytes_to_text(&label);
     Ok(text.trim_end_matches(' ').to_string())
 }
 

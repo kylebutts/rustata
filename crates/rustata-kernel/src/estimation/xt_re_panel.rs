@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::commands::data_glue::norm_inv;
 use crate::commands::{extract_if_in, split_options};
 use crate::dataset::StataDataset;
 use crate::dataset::ts_ops::with_ts_columns;
@@ -21,7 +22,7 @@ use crate::estimation::heavy_math::{
 use crate::estimation::ml_common::{
     MlDerivs, MlFit, MlProblem, ModelData, ModelDataSpec, VceSpec, abbrev, build_model_data,
     chi2_tail, cluster_groups, embed, fmt_value, gather_x, is_ignorable_ml_option, kept_values,
-    parse_iterate, parse_vce, put, put_macros, row_matrix, sym_invsym_pivoted,
+    mat_vec, parse_iterate, parse_vce, put, put_macros, row_matrix, sym_invsym_pivoted,
 };
 use crate::estimation::panel_sums::{Cells, Outers, PanelShares, add_rows_by_node, same_bits};
 use crate::estimation::result::{
@@ -95,8 +96,8 @@ struct PanelMl<'a> {
     nodes: (Vec<f64>, Vec<f64>),
     /// The nodes follow mean and variance of the effect given the outcomes (`mvaghermite`).
     adaptive: bool,
-    /// Black-box: for `vce(robust)` and `vce(cluster)`, `probit` counts an outcome further away than
-    /// 6 as if it were at 6.
+    /// Black-box: for `vce(robust)` and `vce(cluster)`, an outcome further away than 6 (`probit`) or
+    /// 18 (`logit`) counts as if it were there. Likely outcomes have no limit.
     near: bool,
     shares: PanelShares,
     state: Mutex<State>,
@@ -147,9 +148,66 @@ struct PanelParts {
 /// effect given the outcomes.
 struct Integral {
     ll: f64,
+    /// The least log likelihood of the panel at a node.
+    least: f64,
     v: Vec<f64>,
     weight: Vec<f64>,
     next: [f64; 2],
+}
+
+/// The nodes for a standard normal effect of a binary outcome, and the logs of their weights.
+///
+/// Black-box: Stata finds the nodes by Newton steps until one is no longer than `1e-12`, and takes
+/// the weight from the slope before the last step. So the weights are off by up to `1e-12`, which
+/// decides where the optimizer ends if the likelihood jumps with the nodes. The starts are those of
+/// Stroud and Secrest (1966).
+fn binary_nodes(points: usize) -> (Vec<f64>, Vec<f64>) {
+    let n = points as f64;
+    let (mut nodes, mut ln_weights) = (vec![0.0; points], vec![0.0; points]);
+    // The Hermite polynomials with norm 1 for `exp(-x^2)`: the slope of the last, and it over that.
+    let newton = |x: f64| {
+        let (mut last, mut value) = (0.0, std::f64::consts::PI.powf(-0.25));
+        for k in 1..=points {
+            let k = k as f64;
+            let next = x * (2.0 / k).sqrt() * value - ((k - 1.0) / k).sqrt() * last;
+            (last, value) = (value, next);
+        }
+        let slope = (2.0 * n).sqrt() * last;
+        (slope, value / slope)
+    };
+    let mut roots: Vec<f64> = Vec::with_capacity(points.div_ceil(2));
+    for i in 0..points.div_ceil(2) {
+        let mut x = match *roots.as_slice() {
+            [] => (2.0 * n + 1.0).sqrt() - 1.85575 * (2.0 * n + 1.0).powf(-0.16667),
+            [a] => a - 1.14 * n.powf(0.426) / a,
+            [a, b] => 1.86 * b - 0.86 * a,
+            [_, b, c] => 1.91 * c - 0.91 * b,
+            [.., a, b] => 2.0 * b - a,
+        };
+        let mut slope = 0.0;
+        for _ in 0..100 {
+            let step;
+            (slope, step) = newton(x);
+            x -= step;
+            if step.abs() <= 1e-12 {
+                break;
+            }
+        }
+        roots.push(x);
+        let ln_weight = (2.0 / (slope * slope) / std::f64::consts::PI.sqrt()).ln();
+        for (at, x) in [(i, x), (points - 1 - i, -x)] {
+            (nodes[at], ln_weights[at]) = (x * std::f64::consts::SQRT_2, ln_weight);
+        }
+    }
+    (nodes, ln_weights)
+}
+
+/// The distance against the outcome from which on some fits of Stata count all indices the same.
+fn furthest(link: Link) -> f64 {
+    match link {
+        Link::Logit => 18.0,
+        Link::Probit => 6.0,
+    }
 }
 
 fn logistic(t: f64) -> f64 {
@@ -176,6 +234,7 @@ impl PanelMl<'_> {
         mut derivs: Option<[&mut [f64]; 2]>,
     ) -> Option<Vec<f64>> {
         let (link, signs) = self.binary.as_ref()?;
+        let far = furthest(*link);
         let of = |all: &[f64]| -> Vec<f64> { self.panels[panel].iter().map(|&i| all[i]).collect() };
         let rows = PanelRows {
             link: *link,
@@ -187,21 +246,28 @@ impl PanelMl<'_> {
             Some([d1, d2]) => rows.add_lls_with_derivs(effects, &mut sums, [d1, d2]),
             None => rows.add_lls(effects, &mut sums),
         }
-        if self.near && matches!(link, Link::Probit) {
+        if self.near {
             let n = rows.signs.len();
             for (node, (sum, effect)) in sums.iter_mut().zip(effects).enumerate() {
                 let index = rows.signs.iter().zip(rows.index);
-                let at: Vec<f64> = index.map(|(sign, eta)| sign * (eta + effect)).collect();
-                if at.iter().all(|t| *t >= -6.0) {
+                let at = index.map(|(sign, eta)| sign * (eta + effect));
+                if at.clone().all(|t| t >= -far) {
                     continue;
                 }
-                *sum = 0.0;
-                for (k, t) in at.iter().enumerate() {
-                    let (ll, mills, slope) = ln_norm_cdf_inv_mills_and_deriv(t.max(-6.0));
-                    *sum += ll;
-                    if let Some([d1, d2]) = derivs.as_mut().filter(|_| *t < -6.0) {
-                        (d1[node * n + k], d2[node * n + k]) = (rows.signs[k] * mills, slope);
+                let cut = at.zip(rows.signs).map(|(t, sign)| sign * t.max(-far));
+                let rows = PanelRows {
+                    index: &cut.collect::<Vec<f64>>(),
+                    ..rows
+                };
+                let (none, sum) = ([0.0], std::slice::from_mut(sum));
+                sum[0] = 0.0;
+                match &mut derivs {
+                    Some([d1, d2]) => {
+                        let own = node * n..(node + 1) * n;
+                        let own = [&mut d1[own.clone()], &mut d2[own]];
+                        rows.add_lls_with_derivs(&none, sum, own);
                     }
+                    None => rows.add_lls(&none, sum),
                 }
             }
         }
@@ -337,11 +403,17 @@ impl PanelMl<'_> {
         let average =
             |f: &dyn Fn(f64) -> f64| -> f64 { v.iter().zip(&weight).map(|(v, w)| w * f(*v)).sum() };
         let mean = average(&|v| v);
-        // A single node with all the weight says only that the others are too far away.
-        let least = if self.binary.is_some() { 0.01 } else { 0.3 };
-        let spread = average(&|v| (v - mean).powi(2)).sqrt().max(least * sd);
+        // A single node with all the weight says only that the others are too far away. Black-box: the
+        // nodes of a binary outcome follow any spread that still tells them apart.
+        let spread = average(&|v| (v - mean).powi(2)).sqrt();
+        let spread = match self.binary {
+            Some(_) if mean + spread != mean => spread,
+            Some(_) => 0.01 * sd,
+            None => spread.max(0.3 * sd),
+        };
         Integral {
             ll: most + total.ln(),
+            least: lls.iter().copied().fold(f64::INFINITY, f64::min),
             v,
             weight,
             next: [mean, spread],
@@ -460,6 +532,15 @@ impl PanelMl<'_> {
         let eta = self.indices(b);
         let own = |panel: usize| Some(self.integrate(panel, &eta, b, places[panel]).ll);
         self.shares.map(own).unwrap_or_default().into_iter().sum()
+    }
+
+    /// Whether the likelihood of every panel is a normal number at each of its nodes, which stand at
+    /// `places`: not below 2.2e-308. See [`fit_binary`].
+    fn all_normal(&self, b: &[f64], places: &[[f64; 2]]) -> bool {
+        let eta = self.indices(b);
+        let own =
+            |panel: usize| Some(self.integrate(panel, &eta, b, places[panel]).least >= -708.0);
+        (self.shares.map(own)).is_some_and(|panels| panels.into_iter().all(|normal| normal))
     }
 
     /// The derivatives, and the scores of each panel.
@@ -688,6 +769,157 @@ impl MlProblem for PanelMl<'_> {
     }
 }
 
+/// The model without effects, just as `logit` and `probit` of Stata see it.
+///
+/// Black-box: outcomes further away than [`furthest`] count as if they were there, and keep the
+/// derivatives of that place. So the steps do not lead to a maximum, and stop where none of them
+/// helps. Outcomes as likely as that count as certain. Our `logit` and `probit` find the maximum
+/// instead, but the nodes of the panels depend on where the fit with effects starts.
+struct Pooled<'a>(PanelMl<'a>);
+
+impl Pooled<'_> {
+    /// The coefficients where the steps begin, from the share of successes.
+    fn first(&self) -> Vec<f64> {
+        let all = &self.0;
+        let (px, mut b) = (all.px, vec![0.0; all.px]);
+        let (link, signs) = all.binary.as_ref().expect("a binary outcome");
+        let mut sums = [0.0; 3];
+        for (k, rows) in all.panels.iter().enumerate() {
+            let w = all.weight.map_or(1.0, |weight| weight[k]);
+            for &i in rows {
+                // Black-box: the offsets add up without the weights.
+                let values = [w, w * f64::from(signs[i] > 0.0), all.off[i]];
+                (sums.iter_mut().zip(values)).for_each(|(sum, value)| *sum += value);
+            }
+        }
+        let constant = px > 0 && all.x.chunks_exact(px).all(|row| row[px - 1] == 1.0);
+        if constant {
+            let share = sums[1] / sums[0];
+            let index = match link {
+                Link::Logit => (share / (1.0 - share)).ln(),
+                Link::Probit => norm_inv(share),
+            };
+            b[px - 1] = index - sums[2] / sums[0];
+        }
+        b
+    }
+
+    /// The coefficients where the steps from `b` stop, if they stay in reach.
+    fn stop(
+        &self,
+        mut b: Vec<f64>,
+        cancel: &CancelToken,
+    ) -> Result<Option<Vec<f64>>, SessionError> {
+        let px = self.0.px;
+        let mut ll = self.loglik(&b);
+        let mut still = false;
+        for _ in 0..DEFAULT_STOP.iterate {
+            cancel.check()?;
+            let at = self.derivs(&b);
+            let inverse = sym_invsym_pivoted(&at.neg_h, px).0;
+            let along = mat_vec(&inverse, &at.grad, px);
+            let to = |scale: f64| -> Vec<f64> {
+                let pairs = b.iter().zip(&along);
+                pairs.map(|(b, step)| b + scale * step).collect()
+            };
+            // Half the step for as long as it does not help, or else a longer one while that does.
+            let (mut scale, mut more) = (1.0, 0.125);
+            let mut best = self.loglik(&to(scale));
+            let longer = best >= ll;
+            while best < ll && scale > 0.5_f64.powi(59) {
+                scale /= 2.0;
+                best = self.loglik(&to(scale));
+            }
+            if !ll.is_finite() || !best.is_finite() {
+                return Ok(None);
+            }
+            if best < ll {
+                still = true;
+                break;
+            }
+            if longer {
+                loop {
+                    let further = self.loglik(&to(scale + more));
+                    if !further.is_finite() || further <= best + 1e-15 * best.abs() {
+                        break;
+                    }
+                    best = further;
+                    scale += more;
+                    more *= 2.0;
+                }
+            }
+            let next = to(scale);
+            let mut moved = b.iter().zip(&next);
+            still = moved.all(|(b, c)| (c - b).abs() <= 1e-14 * (1.0 + b.abs()));
+            (b, ll) = (next, best);
+            if still {
+                break;
+            }
+        }
+        // Without a maximum the steps can go on or run away. Such a start is of no use.
+        let near = |eta: &f64| eta.abs() < 1e4;
+        let near = still && self.0.indices(&b).iter().all(near);
+        Ok(near.then_some(b))
+    }
+
+    /// The log likelihood of a panel, and the first two derivatives of its rows by the index.
+    fn rows(&self, panel: usize, eta: &[f64]) -> (f64, Vec<f64>, Vec<f64>) {
+        let all = &self.0;
+        let (link, signs) = all.binary.as_ref().expect("a binary outcome");
+        let rows = &all.panels[panel];
+        let far = furthest(*link);
+        let (mut signs_here, mut index) = (Vec::new(), Vec::new());
+        let certain = |&i: &usize| signs[i] * eta[i] > far;
+        for &i in rows.iter().filter(|i| !certain(i)) {
+            signs_here.push(signs[i]);
+            let unlikely = signs[i] * eta[i] < -far;
+            index.push(if unlikely { -far * signs[i] } else { eta[i] });
+        }
+        let (mut ll, n) = ([0.0], index.len());
+        let (mut d1, mut d2) = (vec![0.0; n], vec![0.0; n]);
+        let given = PanelRows {
+            link: *link,
+            signs: &signs_here,
+            index: &index,
+        };
+        given.add_lls_with_derivs(&[0.0], &mut ll, [&mut d1, &mut d2]);
+        let (mut first, mut second) = (d1.into_iter(), d2.into_iter());
+        let next = |i: &usize, from: &mut std::vec::IntoIter<f64>| match certain(i) {
+            true => 0.0,
+            false => from.next().unwrap_or_default(),
+        };
+        let d1 = rows.iter().map(|i| next(i, &mut first)).collect();
+        let d2 = rows.iter().map(|i| next(i, &mut second)).collect();
+        (ll[0], d1, d2)
+    }
+
+    fn loglik(&self, b: &[f64]) -> f64 {
+        let eta = self.0.indices(b);
+        let weight = |panel: usize| self.0.weight.map_or(1.0, |weight| weight[panel]);
+        let own = |panel: usize| Some(weight(panel) * self.rows(panel, &eta).0);
+        self.0.shares.map(own).into_iter().flatten().sum()
+    }
+
+    fn derivs(&self, b: &[f64]) -> MlDerivs {
+        let (px, eta) = (self.0.px, self.0.indices(b));
+        let (mut ll, mut grad, mut neg_h) = (0.0, vec![0.0; px], vec![0.0; px * px]);
+        for (panel, rows) in self.0.panels.iter().enumerate() {
+            let w = self.0.weight.map_or(1.0, |weight| weight[panel]);
+            let (own, d1, d2) = self.rows(panel, &eta);
+            ll += w * own;
+            for ((&i, d1), d2) in rows.iter().zip(d1).zip(d2) {
+                let x = &self.0.x[i * px..][..px];
+                for (a, xa) in x.iter().enumerate() {
+                    grad[a] += w * d1 * xa;
+                    let cells = neg_h[a * px..][..px].iter_mut().zip(x);
+                    cells.for_each(|(h, xb)| *h -= w * d2 * xa * xb);
+                }
+            }
+        }
+        MlDerivs { ll, grad, neg_h }
+    }
+}
+
 /// The rows of `xtlogit, re` or `xtprobit, re`.
 pub(crate) struct BinaryPanels<'a> {
     pub(crate) x: &'a [f64],
@@ -767,7 +999,7 @@ pub(crate) fn fit_binary(
         binary: Some((data.link, data.y.iter().map(sign).collect())),
         weight: data.weight,
         panels: data.panels,
-        nodes: gauss_hermite_normal_log(points),
+        nodes: binary_nodes(points),
         adaptive: false,
         near: false,
         shares: PanelShares::new(threads, data.panels.iter().map(Vec::len), points, |rows| {
@@ -775,6 +1007,20 @@ pub(crate) fn fit_binary(
         }),
         state: Mutex::default(),
     };
+    let model = Pooled(problem);
+    let first = model.first();
+    let unlikely = |b: &[f64]| {
+        let eta = model.0.indices(b);
+        let mut rows = eta.iter().zip(data.y);
+        rows.any(|(eta, y)| sign(y) * eta < -furthest(data.link))
+    };
+    let cut = if unlikely(&first) || unlikely(pooled) {
+        model.stop(first, cancel)?
+    } else {
+        None
+    };
+    let pooled = cut.as_deref().unwrap_or(pooled);
+    problem = model.0;
     // Black-box (`iterate(0)`): a share of the variance of .1, .2, and so on to .7, for as long as
     // the likelihood grows, with nodes that do not adapt.
     let at = |tenth: u8| {
@@ -798,19 +1044,25 @@ pub(crate) fn fit_binary(
     if !robust {
         return Ok((fit, None));
     }
-    // Measured on 924 fits: Stata's variance is known up to a `lnsig2u` of 2, and up to 4 if no panel
-    // has more than 8 rows, as long as the nodes of each panel have one place, change the likelihood
-    // by no more than .5, and leave a bread that is positive definite. Nodes that do not adapt, and
-    // 30 of them or more, need no such limit: 121 of 141 larger effects agree. With odd `points`, the
-    // likelihood of an effect next to zero holds a constant that the other nodes do not have. There,
-    // rounding takes the diagonal of the bread, too, and a coefficient without a maximum is left out
-    // of the information of the fit as well.
+    // Black-box, measured on 1,900 fits: as long as the likelihood of each panel at each node is a
+    // normal number (above `exp(-708)`), Stata's variance is this one to 1e-13. Below, it holds
+    // rounding noise: 1e-4 of it or so, or many times the variance in some long panels with large
+    // effects. So an effect with a `lnsig2u` above 2 (4 if no panel has more than 8 rows) needs these
+    // normal numbers, and is 4 at most: the maximum itself is uncertain beyond. Nodes that do not adapt
+    // or 30 of them have no limit. The nodes of each panel must have one place,
+    // change the likelihood by no more than .5, and leave a bread that is positive definite. With odd
+    // `points`, the likelihood of an effect next to zero holds a constant that the other nodes do not
+    // have. There, rounding takes the diagonal of the bread, too, and a coefficient without a maximum
+    // is left out of the information of the fit as well.
     let effect = fit.b[fit.b.len() - 1];
     let short = data.panels.iter().all(|rows| rows.len() <= 8);
-    let known = !adaptive || points >= 30 || effect <= if short { 4.0 } else { 2.0 };
+    let small = !adaptive || points >= 30 || effect <= if short { 4.0 } else { 2.0 };
     problem.near = true;
-    let places = known.then(|| problem.sandwich_places(&fit.b)).flatten();
+    let places = problem.sandwich_places(&fit.b);
+    // The likelihood itself is smaller than what `near` leaves of it.
     problem.near = false;
+    let places =
+        places.filter(|places| small || (effect <= 4.0 && problem.all_normal(&fit.b, places)));
     let ll = places.as_ref().map(|at| problem.loglik_from(&fit.b, at));
     problem.near = true;
     let parts = places.map(|places| problem.evaluate_for(&fit.b, Some(places)));

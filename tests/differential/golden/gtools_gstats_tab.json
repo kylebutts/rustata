@@ -53,7 +53,7 @@
     "matrices": {},
     "sample": null,
     "dataset": null,
-    "stdout": "Number of observations (_N) was 0, now 12.\n(1 real change made, 1 to missing)\n(1 real change made, 1 to missing)\n(1 real change made, 1 to missing)\n\n     g |        mean         sd\n-------------------------------\n   one |           6   1.290994\n   two |           2   1.290994\n three |           9   1.290994\n-------------------------------\n\n   variable |        mean\n-------------------------\n          b |         5.7\n          x |        22.5\n-------------------------\n",
+    "stdout": "Number of observations (_N) was 0, now 12.\n(1 real change made, 1 to missing)\n(1 real change made, 1 to missing)\n(1 real change made, 1 to missing)\n",
     "output_files": {},
     "completed": true
   }

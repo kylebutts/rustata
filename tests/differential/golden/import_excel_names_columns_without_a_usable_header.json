@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "case_id": "import_excel_names_columns_without_a_usable_header",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 1,
+      "variables": [
+        {
+          "name": "X",
+          "storage_type": {
+            "kind": "str",
+            "width": 1
+          },
+          "label": "x",
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "z"
+            }
+          ]
+        },
+        {
+          "name": "B",
+          "storage_type": {
+            "kind": "str",
+            "width": 1
+          },
+          "label": null,
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "z"
+            }
+          ]
+        },
+        {
+          "name": "Y",
+          "storage_type": {
+            "kind": "str",
+            "width": 1
+          },
+          "label": "y",
+          "display_format": "%9s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "z"
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "(5 vars, 1 obs)\nA B Jan D E |  5-Jan-00 | 2020 | 06:00:00\nx x . X  | 0 x B C X\nx x . X lower | 110 \nx x . X upper | 110 \nx x y  | 0 x B y\nx x y lower | 0 x b y\nx x y upper | 0 X B Y\nb . c  | 0 b B c\nb . c lower | 110 \nb . c upper | 110 \nB . c  | 0 A B C\nB . c lower | 0 a b c\nB . c upper | 0 A B C\nC A B . b a  | 0 C A B D b a\nC A B . b a lower | 110 \nC A B . b a upper | 110 \nc b b B C  | 0 A B C D E\nc b b B C lower | 0 a b c d e\nc b b B C upper | 0 A B C D E\nx1 . B  | 0 x1 B C\nx1 . B lower | 0 x1 b c\nx1 . B upper | 0 X1 B C\nx y x C  | 0 A B C D\nx y x C lower | 0 a b c d\nx y x C upper | 0 A B C D\ny D x x .  | 0 A B C D E\ny D x x . lower | 0 a b c d e\ny D x x . upper | 0 A B C D E\nx . . B C  | 0 x B C D E\nx . . B C lower | 0 x b c d e\nx . . B C upper | 0 X B C D E\nbyte x if  | 0 A x C\nbyte x if lower | 0 a x c\nbyte x if upper | 0 A X C\nstr5 x  | 198 \nstr5 x lower | 198 \nstr5 x upper | 0 STR5 X\nstr05 _all  | 0 str05 _all\nstr05 _all lower | 0 str05 _all\nstr05 _all upper | 0 STR05 _ALL\nx _cons  | 198 \nx _cons lower | 198 \nx _cons upper | 0 X _CONS\nINT x  | 0 INT x\nINT x lower | 198 \nINT x upper | 0 INT X\nx . y  | 0 x B y\nx . y lower | 0 x b y\nx . y upper | 0 X B Y\n",
+    "output_files": {},
+    "completed": true
+  }
+}

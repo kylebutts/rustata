@@ -293,7 +293,12 @@ pub(crate) fn dispatch(
     match request.method.as_str() {
         "session.eval" => {
             let code = params.required_str("code")?.to_string();
-            Ok(execute(session, shared, id, |session| session.eval(&code)))
+            // Lines from an editor, where several commands restore what they preserve.
+            let selection = params.bool_or("selection", false)?;
+            Ok(execute(session, shared, id, |session| match selection {
+                true => session.eval_selection(&code),
+                false => session.eval(&code),
+            }))
         }
         "session.run_file" => {
             let raw = params.required_str("path")?;

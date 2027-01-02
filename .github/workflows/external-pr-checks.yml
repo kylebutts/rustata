@@ -49,12 +49,14 @@ jobs:
           - name: All other tests
             # The test harness runs each do-file in a bubblewrap sandbox. Ubuntu forbids the
             # namespaces of such a sandbox by default; `-e` is for a kernel without that setting. The
-            # fourth line tries one.
+            # fourth line tries one. One test asks cargo offline for the build plans of the whole
+            # workspace, the kernel's tests included, so all packages are fetched first.
             run: |
               sudo apt-get update
               sudo apt-get install -y --no-install-recommends bubblewrap
               sudo sysctl -e -w kernel.apparmor_restrict_unprivileged_userns=0
               bwrap --ro-bind / / --dev /dev --proc /proc --unshare-net --unshare-pid true
+              cargo fetch --locked
               cargo test --locked --no-fail-fast --workspace --exclude rustata-kernel
               cargo test --locked --no-fail-fast -p rustata-kernel --test '*'
               cargo test --locked -p rustata-kernel --doc

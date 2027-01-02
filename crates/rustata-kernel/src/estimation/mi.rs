@@ -543,14 +543,18 @@ pub fn exec_mi(session: &mut StataSession, rest: &str, run: &Repeat<'_>) -> Outc
             }
             marked
         }
-        _ if is("passive", 3) => execute(session, args, run, true),
+        _ if is("passive", 3) => {
+            session.with_own_dates(|session| execute(session, args, run, true))
+        }
         _ if is("register", 3) => register(session, args),
         _ if is("unregister", 5) => {
             let names = listed(session.dataset(), args)?;
             unregister(session, &names, false)
         }
         _ if is("estimate", 3) => estimate(session, args, run),
-        _ if is("impute", 3) => impute::impute(session, args, run),
+        _ if is("impute", 3) => {
+            session.with_own_dates(|session| impute::impute(session, args, run))
+        }
         _ if is("query", 1) || is("describe", 1) => describe(session, is("query", 1)),
         _ => Err(absent(format!("mi {word}"))),
     }?;
@@ -1458,7 +1462,7 @@ fn pool(fits: &[ReturnStore], chosen: &[usize], vary: bool, o: &Options) -> Outc
     // omitted, but not the mean of a group and not a share.
     let command = first.get_macro("cmd").unwrap_or_default();
     let by_group = first.get_macro("over").is_some() || command == "proportion";
-    let means = ["mean", "total", "proportion"].contains(&command);
+    let means = ["mean", "total", "proportion", "ratio"].contains(&command);
     let plain = means && first.get_macro("prefix") != Some("svy");
     let census = fits.iter().all(|e| scalar(e, "census") == Some(1.0));
     let (mut unknown, mut omitted) = (vec![false; k], None);

@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::bar::{Over, mask_of, parse_over};
 use super::*;
+use crate::commands::resolve_varlist_repeats;
 use crate::estimation::sample::WeightKind;
 
 /// Metadata key of the [`Chart`] of a graph whose bars are the slices of pies.
@@ -240,7 +241,7 @@ fn text_look(
         size: TEXT_PX * usual / SMALL,
         color: None,
     };
-    let mut seen = BTreeSet::new();
+    let (mut seen, mut switches) = (BTreeSet::new(), Vec::new());
     for opt in graph_options(text)? {
         let arg = opt.arg.as_deref().unwrap_or("");
         let name = full_name(TEXT_LOOKS, &opt, false)
@@ -259,7 +260,11 @@ fn text_look(
             "format" => format = Some(strip_enclosing_quotes(arg.trim()).to_string()),
             _ => ignored.push(name.clone()),
         }
-        if !["orientation", "tstyle", "nobox", "nobexpand"].contains(&name.as_str()) {
+        let pair = ["box", "bexpand"].into_iter().find(|of| name.ends_with(of));
+        if let Some(pair) = pair {
+            take_switch(&mut switches, pair, name == pair)
+                .ok_or_else(|| SessionError::option_not_allowed(&name))?;
+        } else if !["orientation", "tstyle"].contains(&name.as_str()) {
             refuse_second(&mut seen, &name)?;
         }
     }
@@ -397,7 +402,8 @@ struct PieOptions {
     /// `sort` (empty) or `sort(varname)`.
     sort: Option<String>,
     descending: bool,
-    clockwise: bool,
+    /// `clockwise` and `noclockwise`.
+    turns: Vec<(&'static str, bool)>,
     missing: bool,
     all_categories: bool,
     casewise: bool,
@@ -443,12 +449,11 @@ impl PieOptions {
         } else if n == "cw" && !has_arg {
             self.casewise = true;
             "cw"
-        } else if opt_is(n, "noclockwise", 4) && !has_arg {
-            chart.counterclockwise = true;
-            return Ok(true);
-        } else if opt_is(n, "clockwise", 2) && !has_arg {
-            self.clockwise = true;
-            "clockwise"
+        } else if (opt_is(n, "noclockwise", 4) || opt_is(n, "clockwise", 2)) && !has_arg {
+            return match take_switch(&mut self.turns, "clockwise", n.starts_with('c')) {
+                Some(()) => Ok(true),
+                None => Err(SessionError::option_not_allowed(n)),
+            };
         } else if opt_is(n, "allcategories", 4) && !has_arg {
             self.all_categories = true;
             "allcategories"
@@ -542,7 +547,7 @@ pub(super) fn exec_graph_pie(session: &mut StataSession, rest: &str) -> Result<(
             return Err(SessionError::option_not_allowed(&opt.name));
         }
     }
-    chart.counterclockwise &= !opts.clockwise;
+    chart.counterclockwise = opts.turns.iter().all(|(_, is_on)| !is_on) && !opts.turns.is_empty();
     if opts.all_categories && gopts.by.is_some() {
         return Err(SessionError::option_not_allowed("allcategories"));
     }
@@ -560,7 +565,7 @@ pub(super) fn exec_graph_pie(session: &mut StataSession, rest: &str) -> Result<(
     let yvars = if vars_raw.trim().is_empty() {
         Vec::new()
     } else {
-        crate::commands::resolve_varlist_repeats(session.dataset(), &vars_raw)?
+        resolve_varlist_repeats(session.dataset(), &vars_raw)?
     };
     let values: Vec<Vec<Option<f64>>> = yvars
         .iter()
@@ -575,7 +580,11 @@ pub(super) fn exec_graph_pie(session: &mut StataSession, rest: &str) -> Result<(
         return Err(SessionError::runtime(198, message));
     }
     let sort_by = opts.sort.as_ref().filter(|by| !by.is_empty());
-    let sort_by = match sort_by.map(|by| resolve_varlist(session.dataset(), by, false)) {
+    let sort_by = sort_by.map(|by| match is_blank(by) {
+        true => Ok(Vec::new()),
+        false => resolve_varlist_repeats(session.dataset(), by),
+    });
+    let sort_by = match sort_by {
         Some(vars) => match &vars?[..] {
             [by] => Some(key_column(session, by)?),
             _ => return Err(SessionError::runtime(103, "sort():  too many variables")),

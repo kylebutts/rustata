@@ -1,0 +1,938 @@
+{
+  "schema_version": 1,
+  "case_id": "tests_of_nonlinear_equations",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 81,
+      "variables": [
+        {
+          "name": "found",
+          "storage_type": {
+            "kind": "str",
+            "width": 2000
+          },
+          "label": null,
+          "display_format": "%2000s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = 2:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = 2: chi2 552.16 df 1 p 4.e-122"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x]*_b[z] = -1) (_b[x] = 2): chi2 6940.9 df 2 p 0"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x]^2 = _b[z]^2 = 4: chi2 1.3e+05 df 2 p 0"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x] = 2) (_b[x]*3 = 6): chi2 552.16 df 1 p 4.e-122"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x]*_b[z] = -1, df(20): F 6506.2 df 1 df_r 20 p 1.3e-26"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x] = 2) (_b[z] = 1), mtest(holm) df(12): F 361.97 df 2 df_r 12 p 1.9e-11"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "mtest: r1 r2 / F df p adjustp"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x] = 2) (2*_b[x] = 4) (_b[z] = 1), mtest(sidak): chi2 723.93 df 2 p 6.e-158"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 r3 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 r3 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "mtest: r1 r2 r3 / chi2 df p adjustp"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = _se[x]: chi2 .36626 df 1 p .54505"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl 2 = 2: chi2 0 df 0 p ."
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl ln(_b[x]-9) = 1:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x]:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[q] = 1:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl x = 2:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = 2, df(0):"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = 2, df(.): chi2 552.16 df 1 p 4.e-122"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = 2, level(90):"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[x] = 2, nosvyadjust:"
+            },
+            {
+              "kind": "str",
+              "value": "  (1)  _b[x] = _b[z]|  (2)  _b[x] = _b[_cons]|              F(2, 20) =       12.60|              Prob > F =        0.0003|"
+            },
+            {
+              "kind": "str",
+              "value": "  (1)  _b[x] = 2|  (2)  _b[z] = -0.5|--------------------------------------|       |        chi2     df   p > chi2|-------+------------------------------|  (1)  |      552.16      1     0.0000*|  (2)  |       26.13      1     0.0000*|-------+------------------------------|  All  |      578.23      2     0.0000|--------------------------------------|* Bonferroni-adjusted p-values|"
+            },
+            {
+              "kind": "str",
+              "value": "testnl [y]_b[x] = [y2]_b[x]: chi2 13.216 df 1 p .00028"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / y:x y:z y:_cons y2:x y2:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[y:x] = _b[y2:x]: chi2 13.216 df 1 p .00028"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / y:x y:z y:_cons y2:x y2:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x] = 2) (_b[z] = -0.4): chi2 275.13 df 2 p 1.8e-60"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x] = 2) (_b[z] = -0.4), df(6): F 114.64 df 2 df_r 5 p 6.7e-05"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x] = 2) (_b[z] = -0.4), nosvyadjust: chi2 275.13 df 2 p 1.8e-60"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / x z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl exp(_b[x]) = 1: chi2 .23861 df 1 p .62521"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / d:x d:z d:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl (_b[x]^2 = 4) (_b[x] = 2): chi2 23.688 df 1 p 1.1e-06"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 r2 / d:x d:z d:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 r2 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "e()"
+            },
+            {
+              "kind": "str",
+              "value": "testnl 1/_b[big] = 1e7: chi2 .20039 df 1 p .65441"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / big z _cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl ln(abs(_b[big])) = -16: chi2 3.0585 df 1 p .08032"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / y:big y:z y:c.big#c.z y:_cons y2:big y2:z y2:c.big#c.z y2:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl _b[big] = bi:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl [y]c.big#c.z = [y2]c.big#c.z: chi2 .01088 df 1 p .91692"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / y:big y:z y:c.big#c.z y:_cons y2:big y2:z y2:c.big#c.z y2:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": "testnl [y] c.big#c.z = c.big:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl [y]z = _n:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl [y]z = x[_n]:"
+            },
+            {
+              "kind": "str",
+              "value": "testnl [y]z = x[_N]: chi2 41.276 df 1 p 1.3e-10"
+            },
+            {
+              "kind": "str",
+              "value": "G: r1 / y:big y:z y:c.big#c.z y:_cons y2:big y2:z y2:c.big#c.z y2:_cons"
+            },
+            {
+              "kind": "str",
+              "value": "R: r1 / c1"
+            },
+            {
+              "kind": "str",
+              "value": " | 1e-9 1/_b[a] 1.0e+04 1.00e+14 | 1e-9 1/_b[a]^2 2500 4.00e+32 | 1e-9 1/(1-_b[a]) 0 1.00e-22 | 1e-9 _b[c]/(1-_b[a])^2 49 1.00e-02 | 1e-9 ln(1-_b[a]) 0 1.00e-22 | 1e-9 1/_b[a] = 1e5 9998 1.00e+14 | .999 1/_b[a] 9980 1.00e-10 | .999 1/_b[a]^2 9970 4.02e-10 | .999 1/(1-_b[a]) 9980 1.00e+02 | .999 _b[c]/(1-_b[a])^2 8.97 1.00e+10 | .999 ln(1-_b[a]) 625326 1.00e-04 | .99999 1/_b[a] 1.0e+04 1.00e-14 | .99999 1/_b[a]^2 1.0e+04 4.00e-14 | .99999 1/(1-_b[a]) 1.0e+04 1.00e+06 | .99999 _b[c]/(1-_b[a])^2 8.97 1.00e+18 | .99999 ln(1-_b[a]) 1565733 1.00e-04 | .182 .00611"
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 301.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.999999999995161
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -14.97690023313224
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 10.28618925170391
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -8.92985334986604
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 6.718634551072054
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -35.77190891760614
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 35.00000000015119
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -65.52393851995353
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.28618925170935
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.919159412407725
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 23.99999999994967
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -24.6880383956967
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 5992.924712429271
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 43.00000000001598
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -59.46507927164029
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 11150.96093163109
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 8.00000000001612
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.3857307217587671
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 498.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 111.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 125.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 7.999999999995161
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -14.97690023313224
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -20.99999999972407
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -7.934783963592672
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -20.99999999972407
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -7.934783963592672
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 24.00000000002396
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -12.3930308531231
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 24.00000000002396
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -12.3930308531231
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 24.00000000002396
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -12.3930308531231
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 9.764675821547879
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.764675821423976
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 12.18927718539543
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -47.888172553054
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 498.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -489140912684807.8
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -17445005.78283096
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 18111612.81485115
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 10.93902127395253
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -28.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -3.3130702763e-7
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 198.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 14.99999999994731
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -12.48272394401059
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "Number of observations (_N) was 0, now 60.\n(1 real change made, 1 to missing)\n(1 real change made, 1 to missing)\n(2 missing values generated)\n(2 missing values generated)\n\nPanel variable: id (strongly balanced)\n Time variable: t, 1 to 6\n         Delta: 1 unit\n  2.     posted testnl `command'\n  3. }\n<<<\n\n  (1)  _b[x] = _b[z]\n  (2)  _b[x] = _b[_cons]\n\n              F(2, 20) =       12.60\n              Prob > F =        0.0003\n>>>\n<<<\n\n  (1)  _b[x] = 2\n  (2)  _b[z] = -0.5\n\n--------------------------------------\n       |        chi2     df   p > chi2\n-------+------------------------------\n  (1)  |      552.16      1     0.0000*\n  (2)  |       26.13      1     0.0000*\n-------+------------------------------\n  All  |      578.23      2     0.0000\n--------------------------------------\n* Bonferroni-adjusted p-values\n>>>\n. gen double big = x*1e6\n. local found\n. gen double usd = (x + 5)*1e4\n",
+    "output_files": {},
+    "completed": true
+  }
+}

@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::commands::{extract_if_in, parse_options, resolve_varlist, split_options};
-use crate::dataset::{StataNum, StataValue};
+use crate::dataset::{StataDataset, StataNum, StataValue};
 use crate::estimation::coefficient_table::{Style, show_stored_table};
 use crate::estimation::factor::FittedDesignSpec;
 use crate::estimation::pair_sums::{PairSums, WeightOrder};
@@ -24,8 +24,29 @@ use crate::session::{MatrixCell, SessionError, StataMatrix, StataScalar, StataSe
 
 mod keys;
 mod products;
+pub(super) mod ratio;
 use keys::{combine_levels, number_cells_by};
 use products::{favors_indicators, sum_indicators, sum_products};
+use ratio::{Ratios, Totals, check_once, mend};
+
+/// The commands that share their code.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Summary {
+    Mean,
+    Total,
+    Ratio,
+}
+
+impl Summary {
+    /// The name of the command, and what it estimates.
+    pub(super) fn names(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Mean => ("mean", "Mean"),
+            Self::Total => ("total", "Total"),
+            Self::Ratio => ("ratio", "Ratio"),
+        }
+    }
+}
 
 fn row_matrix(
     row_name: &str,
@@ -98,12 +119,32 @@ fn parse_vce(arg: Option<&str>) -> Result<MeanVce, SessionError> {
     Err(SessionError::syntax(format!("vcetype '{raw}' not allowed")))
 }
 
+/// [`parse_vce`] for `ratio`, whose default is called `linearized`.
+fn parse_ratio_vce(arg: Option<&str>) -> Result<MeanVce, SessionError> {
+    let kind = arg.unwrap_or("").trim().to_ascii_lowercase();
+    let kind = kind.split([' ', ',']).next().unwrap_or("");
+    let is = |name: &str, min: usize| kind.len() >= min && name.starts_with(kind);
+    if is("linearized", 6) && arg.is_some_and(|arg| arg.trim().len() == kind.len()) {
+        return parse_vce(Some("analytic"));
+    }
+    if is("bootstrap", 4) || is("jackknife", 4) {
+        return Err(SessionError::not_implemented(format!("ratio, vce({kind})")));
+    }
+    if is("analytic", 1) {
+        return Err(SessionError::syntax(format!(
+            "vcetype '{kind}' not allowed"
+        )));
+    }
+    parse_vce(arg)
+}
+
 /// The options, with `cluster(varname)` rewritten to the `vce(cluster varname)` it stands for.
 /// Black-box Stata 19.5: `cluster()` is ignored, a second `cluster()` or another kind of `vce()`
 /// is r(198), and a `vce(cluster ...)` that names another variable is r(100).
 fn options_with_cluster(
     session: &StataSession,
     opts_raw: &str,
+    parse_vce: fn(Option<&str>) -> Result<MeanVce, SessionError>,
 ) -> Result<Vec<crate::commands::ParsedOption>, SessionError> {
     let (clusters, mut opts): (Vec<_>, Vec<_>) = parse_options(opts_raw)?
         .into_iter()
@@ -147,7 +188,7 @@ fn options_with_cluster(
     Ok(opts)
 }
 
-fn caller_version_major(session: &StataSession) -> f64 {
+pub(super) fn caller_version_major(session: &StataSession) -> f64 {
     session
         .version()
         .split_whitespace()
@@ -224,16 +265,30 @@ fn attach_mean_display_hints(session: &mut StataSession, cformat: Option<&str>, 
 
 /// Execute `mean`.
 pub fn exec_mean(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
-    let res = exec_mean_or_total(session, rest, false);
-    if res.is_err() && !split_options(rest).1.trim_start().starts_with(',') {
-        session.clear_displayed_etable();
-    }
-    res
+    exec_summary(session, rest, Summary::Mean)
 }
 
 /// Execute `total`.
 pub fn exec_total(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
-    let res = exec_mean_or_total(session, rest, true);
+    exec_summary(session, rest, Summary::Total)
+}
+
+/// Execute `ratio`.
+pub fn exec_ratio(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
+    check_once(split_options(rest).1)?;
+    // Its table is not that of `mean`.
+    session.typed_fit = format!("ratio {rest}");
+    let result = exec_summary(session, rest, Summary::Ratio);
+    session.typed_fit.clear();
+    result
+}
+
+fn exec_summary(
+    session: &mut StataSession,
+    rest: &str,
+    summary: Summary,
+) -> Result<(), SessionError> {
+    let res = exec_mean_or_total(session, rest, summary);
     if res.is_err() && !split_options(rest).1.trim_start().starts_with(',') {
         session.clear_displayed_etable();
     }
@@ -267,7 +322,7 @@ impl OverCells {
         found: Vec<Vec<i64>>,
         k: usize,
     ) -> Result<(Self, Vec<usize>), SessionError> {
-        let empty_cells = session.data_glue_state().settings.get("emptycells");
+        let empty_cells = session.set_options().get("emptycells");
         let only_found = caller_version_major(session) < 16.0
             || empty_cells.is_some_and(|setting| setting.trim() == "drop");
         let level = |j: usize| found.iter().map(|key| key[j]).collect::<BTreeSet<i64>>();
@@ -381,6 +436,45 @@ impl OverCells {
         [names(false), names(true)]
     }
 
+    /// The names of the groups before version 16, and `e(over_labels)`. A label with a blank is one
+    /// word there only if `is_quoted`.
+    pub(super) fn old_names(
+        &self,
+        data: &StataDataset,
+        nolabel: bool,
+        is_quoted: bool,
+    ) -> (Vec<String>, String) {
+        let label = |(level, name): (&i64, &String)| {
+            let labels = data.variable(name).filter(|_| !nolabel)?;
+            let labels = data
+                .value_labels()
+                .get(labels.value_label_name.as_deref()?)?;
+            labels.get(&i32::try_from(*level).ok()?).cloned()
+        };
+        let text = |part: (&i64, &String)| label(part).unwrap_or_else(|| part.0.to_string());
+        let labels = self.keys.iter().map(|key| {
+            let parts = key.iter().zip(&self.vars).map(text);
+            parts.collect::<Vec<_>>().join(" ")
+        });
+        let labels: Vec<String> = labels.collect();
+        let token = |(at, label): (usize, &String)| {
+            if self.vars.len() == 1 && valid_stata_stripe_token(label) {
+                label.clone()
+            } else {
+                format!("_subpop_{}", at + 1)
+            }
+        };
+        let tokens = labels.iter().enumerate().map(token).collect();
+        let word = |label: &String| match is_quoted && label.contains(' ') {
+            true => format!("\"{label}\""),
+            false => label.clone(),
+        };
+        (
+            tokens,
+            labels.iter().map(word).collect::<Vec<_>>().join(" "),
+        )
+    }
+
     /// `e(error)` for each column: 1 without observations, 3 without weight, 5 for a zero that is
     /// not an estimate because all values are zero.
     pub(super) fn errors(&self, group_w: &[f64], b: &[f64], v: &[f64]) -> Vec<f64> {
@@ -400,16 +494,30 @@ impl OverCells {
     }
 }
 
+/// The columns of `e(b)` before version 16: an equation for each estimate.
+pub(super) fn with_equations(names: &[String], groups: &[String]) -> Vec<(String, String)> {
+    let column = |name: &String| {
+        let name = name.clone();
+        groups
+            .iter()
+            .map(move |group| (name.clone(), group.clone()))
+    };
+    names.iter().flat_map(column).collect()
+}
+
 #[allow(clippy::too_many_lines)]
 fn exec_mean_or_total(
     session: &mut StataSession,
     rest: &str,
-    is_total: bool,
+    summary: Summary,
 ) -> Result<(), SessionError> {
+    let (is_total, is_ratio) = (summary == Summary::Total, summary == Summary::Ratio);
+    let parse_vce = if is_ratio { parse_ratio_vce } else { parse_vce };
     let (main_raw, opts_raw) = split_options(rest);
     let mut level = crate::runtime::ado_spine::confidence_level(session);
     let mut display = crate::estimation::result::DisplayOptions::default();
     let mut vce_spec = MeanVce::Analytic;
+    let mut names_vce = false;
     let mut over_raw: Option<String> = None;
     let mut over_nolabel = false;
     let mut saw_nolegend = false;
@@ -417,7 +525,7 @@ fn exec_mean_or_total(
     let mut saw_cformat = false;
     let mut cformat: Option<String> = None;
 
-    for opt in options_with_cluster(session, opts_raw)? {
+    for opt in options_with_cluster(session, opts_raw, parse_vce)? {
         let lower = opt.name.to_ascii_lowercase();
         if let Some(d) = crate::estimation::result::abbreviated_display_option(&lower)
             && opt.arg.is_none()
@@ -425,12 +533,14 @@ fn exec_mean_or_total(
             display.set(d);
             continue;
         }
+        let is_mark = is_ratio && opt.arg.is_none();
         match lower.as_str() {
             "level" | "l" | "le" | "lev" | "leve" => {
                 level = crate::estimation::result::parse_level_option(opt.arg.as_deref())?;
             }
             "vce" => {
                 vce_spec = parse_vce(opt.arg.as_deref())?;
+                names_vce = true;
             }
             "over" => {
                 let arg = opt
@@ -438,9 +548,10 @@ fn exec_mean_or_total(
                     .as_deref()
                     .ok_or_else(|| SessionError::syntax("over() requires a varlist"))?;
                 let (ov_vars, ov_sub) = split_options(arg);
+                let shortest = if is_ratio { 5 } else { 3 };
                 for sub in parse_options(ov_sub)? {
                     let sl = sub.name.to_ascii_lowercase();
-                    if sub.arg.is_none() && sl.len() >= 3 && "nolabel".starts_with(&sl) {
+                    if sub.arg.is_none() && sl.len() >= shortest && "nolabel".starts_with(&sl) {
                         over_nolabel = true;
                     } else {
                         return Err(SessionError::syntax(format!(
@@ -463,6 +574,9 @@ fn exec_mean_or_total(
                 }
                 saw_coeflegend = true;
             }
+            "cformat" if is_ratio => {
+                return Err(SessionError::not_implemented("ratio, cformat()"));
+            }
             "cformat" => {
                 if saw_cformat {
                     return Err(SessionError::syntax("option cformat() not allowed"));
@@ -470,13 +584,34 @@ fn exec_mean_or_total(
                 saw_cformat = true;
                 cformat = validate_mean_cformat(opt.arg.as_deref())?;
             }
+            _ if is_mark && lower.len() >= 4 && "nolegend".starts_with(&lower) => {
+                saw_nolegend = true;
+            }
+            _ if is_mark && lower.len() >= 5 && "coeflegend".starts_with(&lower) => {
+                saw_coeflegend = true;
+            }
             _ => {
                 return Err(SessionError::option_not_allowed(&opt.name));
             }
         }
     }
 
-    let cmd_name = if is_total { "total" } else { "mean" };
+    let (cmd_name, depvar_name) = summary.names();
+    let of_fit = |name: &str| ["ov", "vc", "cl"].iter().any(|own| name.starts_with(own));
+    if is_ratio
+        && main_raw.trim().is_empty()
+        && parse_options(opts_raw)?.iter().any(|own| of_fit(&own.name))
+    {
+        // Only the options of the table are allowed without a list.
+        let mut fits = session.active_estimation().into_iter();
+        return Err(match fits.any(|fit| fit.cmd == cmd_name) {
+            true => SessionError::syntax("ratios must be written as y/x or (name: y/x)"),
+            false => SessionError::runtime(301, "last estimates not found"),
+        });
+    }
+    if is_ratio && main_raw.trim_start().starts_with('[') {
+        return Err(SessionError::syntax("weights must follow the ratios"));
+    }
     if main_raw.trim().is_empty() && over_raw.is_none() && matches!(vce_spec, MeanVce::Analytic) {
         if let Some(est) = session.active_estimation().cloned()
             && est.cmd == cmd_name
@@ -494,22 +629,30 @@ fn exec_mean_or_total(
         WeightKind::Frequency,
     )?;
     let (varlist_raw, if_expr, in_range) = extract_if_in(&body)?;
-    let vars = match crate::commands::stats::resolve_varlist_as_listed(
-        session.dataset(),
-        varlist_raw.trim(),
-        false,
-    ) {
-        Ok(v) => v,
+    let listed = match is_ratio {
+        true => {
+            Ratios::parse(session.dataset(), &varlist_raw).map(|own| (own.variables, own.names))
+        }
+        false => crate::commands::stats::resolve_varlist_as_listed(
+            session.dataset(),
+            varlist_raw.trim(),
+            false,
+        )
+        .map(|vars| (vars.clone(), vars)),
+    };
+    // The variables, and what the estimates are called.
+    let (vars, names) = match listed {
+        Ok(listed) => listed,
         Err(e) => {
             session.clear_displayed_etable();
             return Err(e);
         }
     };
     if let Some(w) = &weight {
-        if is_total && matches!(w.kind, WeightKind::Analytic) {
+        if summary != Summary::Mean && matches!(w.kind, WeightKind::Analytic) {
             return Err(SessionError::runtime(101, "aweight not allowed"));
         }
-        if !is_total && matches!(w.kind, WeightKind::Importance) {
+        if summary == Summary::Mean && matches!(w.kind, WeightKind::Importance) {
             return Err(SessionError::runtime(101, "iweight not allowed"));
         }
     }
@@ -604,9 +747,9 @@ fn exec_mean_or_total(
         session.inner_sorts_in_turn(keys, &[&[0], &groups]);
     }
 
-    let k = vars.len();
+    let k = names.len();
     let ds = session.dataset();
-    let mut data: Vec<Vec<f64>> = Vec::with_capacity(k);
+    let mut data: Vec<Vec<f64>> = Vec::with_capacity(vars.len());
     for name in &vars {
         let idx = ds
             .variable_index(name)
@@ -665,7 +808,7 @@ fn exec_mean_or_total(
     let is_iw = weight
         .as_ref()
         .is_some_and(|w| w.kind == WeightKind::Importance);
-    let is_count_wt = is_fw || (is_total && is_iw);
+    let is_count_wt = is_fw || (summary != Summary::Mean && is_iw);
     let is_pw = weight
         .as_ref()
         .is_some_and(|w| w.kind == WeightKind::Probability);
@@ -686,6 +829,25 @@ fn exec_mean_or_total(
     let mut sub_n_eff = vec![0.0f64; p];
     let mut sub_w_sum = vec![0.0f64; n_sub];
     let mut v_srs = vec![0.0f64; p_sq];
+    // The residuals of ratios take the place of the numerators.
+    let totals = is_ratio.then(|| {
+        let mut sums = vec![0.0; vars.len() * n_sub];
+        for (x, sums) in data.iter().zip(sums.chunks_mut(n_sub)) {
+            for ((x, w), &s) in x.iter().zip(&raw_w).zip(&row_subpop) {
+                sums[s] += w * x;
+            }
+        }
+        let totals = Totals::new(&sums, n_sub);
+        for vi in 0..k {
+            let below = std::mem::take(&mut data[2 * vi + 1]);
+            let mut above = std::mem::take(&mut data[2 * vi]);
+            for ((y, x), s) in above.iter_mut().zip(below).zip(&row_subpop) {
+                *y = totals.residual(vi * n_sub + s, *y, x);
+            }
+            data[vi] = above;
+        }
+        totals
+    });
 
     for s in 0..n_sub {
         let srows = &sub_rows[s];
@@ -702,12 +864,15 @@ fn exec_mean_or_total(
 
         for (vi, col_vi) in data.iter().enumerate().take(k) {
             let slot = vi * n_sub + s;
-            let mu = srows.iter().map(|&i| raw_w[i] * col_vi[i]).sum::<f64>() / ws;
+            let mu = match is_ratio {
+                true => 0.0,
+                false => srows.iter().map(|&i| raw_w[i] * col_vi[i]).sum::<f64>() / ws,
+            };
             means[slot] = mu;
             sub_n_phys[slot] = ns_phys;
             sub_n_eff[slot] = ns_eff;
         }
-        if dof > 0.0 {
+        if dof > 0.0 && !is_ratio {
             let w: Vec<f64> = srows.iter().map(|&i| raw_w[i] * w_scale).collect();
             let sums = PairSums::new(k, &w, WeightOrder::First, -0.0, |v| {
                 let (x, mean) = (&data[v], means[v * n_sub + s]);
@@ -727,8 +892,14 @@ fn exec_mean_or_total(
     }
 
     // Compute final V, df_r, and optional N_clust.
-    let use_taylor_vce = is_pw || cluster_var.is_some();
+    let use_taylor_vce = is_pw || cluster_var.is_some() || is_ratio;
+    // What the score of each estimate is divided by.
+    let scales = match &totals {
+        Some(totals) => totals.scales(),
+        None => sub_w_sum.repeat(k),
+    };
     let mut n_clust: Option<usize> = None;
+    let mut varies: Vec<bool> = sub_w_sum.iter().map(|w| *w > 0.0).collect();
     let (mut v, df_r) = if !use_taylor_vce {
         (std::mem::take(&mut v_srs), n_total - 1.0)
     } else if let Some(cv) = &cluster_var {
@@ -766,7 +937,7 @@ fn exec_mean_or_total(
             }
             for (vi, col_vi) in data.iter().enumerate().take(k) {
                 let slot = vi * n_sub + s;
-                entry[slot] += wi * (col_vi[i] - means[slot]) / ws;
+                entry[slot] += wi * (col_vi[i] - means[slot]) / scales[slot];
             }
         }
         let g = clust_scores.len();
@@ -809,33 +980,52 @@ fn exec_mean_or_total(
         }
         (v_cl, g.saturating_sub(1) as f64)
     } else {
-        // `[pw=...]` without `vce(cluster)` -> unclustered robust Taylor linearization.
+        // `[pw=...]` or `ratio` without `vce(cluster)` -> unclustered Taylor linearization. Each of
+        // the rows that a frequency weight stands for has a score of its own.
         let mut v_rob = vec![0.0f64; p * p];
-        if n_rows > 1 {
-            let scale = (n_rows as f64) / ((n_rows - 1) as f64);
-            for (s, (srows, ws)) in sub_rows.iter().zip(&sub_w_sum).enumerate() {
-                let ones = vec![1.0; srows.len()];
-                let sums = PairSums::new(k, &ones, WeightOrder::First, 0.0, |v| {
-                    let (x, w, mean) = (&data[v], &raw_w, means[v * n_sub + s]);
-                    srows.iter().map(move |&i| w[i] * (x[i] - mean) / ws)
+        if n_total > 1.0 {
+            let ones = vec![1.0; if is_count_wt { n_rows } else { 0 }];
+            let in_score = if is_count_wt { &ones } else { &raw_w };
+            for (s, srows) in sub_rows.iter().enumerate() {
+                let count = |&i: &usize| if is_count_wt { raw_w[i] } else { 1.0 };
+                let counts: Vec<f64> = srows.iter().map(count).collect();
+                // Black-box Stata 19.5: each group is corrected for its own size, but with
+                // `[pw=...]` for that of the whole sample.
+                let n = if is_pw { n_total } else { counts.iter().sum() };
+                if sub_w_sum[s] == 0.0 || n <= 1.0 || !is_pw && srows.len() == 1 {
+                    varies[s] = false;
+                    continue;
+                }
+                let scale = n / (n - 1.0);
+                let sums = PairSums::new(k, &counts, WeightOrder::First, 0.0, |v| {
+                    let slot = v * n_sub + s;
+                    let (x, mean, by) = (&data[v], means[slot], scales[slot]);
+                    srows.iter().map(move |&i| in_score[i] * (x[i] - mean) / by)
                 });
                 for vi in 0..k {
                     let slot_i = vi * n_sub + s;
                     for vj in 0..=vi {
-                        v_rob[slot_i * p + vj * n_sub + s] = sums.get(vi, vj);
+                        let slot_j = vj * n_sub + s;
+                        let covariance = sums.get(vi, vj) * scale;
+                        v_rob[slot_i * p + slot_j] = covariance;
+                        v_rob[slot_j * p + slot_i] = covariance;
                     }
                 }
             }
-            for a in 0..p {
-                for b in 0..=a {
-                    let val = v_rob[a * p + b] * scale;
-                    v_rob[a * p + b] = val;
-                    v_rob[b * p + a] = val;
-                }
-            }
         }
-        (v_rob, (n_rows - 1) as f64)
+        (v_rob, n_total - 1.0)
     };
+    let without_ratio = totals.as_ref().map_or_else(Vec::new, |totals| {
+        let without = totals.without_ratio(&sub_w_sum);
+        let is_robust = is_pw || cluster_var.is_some();
+        if df_r > 0.0 {
+            mend(&mut v, &without, &groups.has_rows, &varies, is_robust);
+        }
+        without
+    });
+    if is_ratio && is_count_wt && cluster_var.is_none() && v.iter().any(|x| x.is_nan()) {
+        return Err(SessionError::runtime(504, "matrix has missing values"));
+    }
 
     let b_out = if is_total {
         let mut totals = vec![0.0f64; p];
@@ -854,49 +1044,15 @@ fn exec_mean_or_total(
         }
         totals
     } else {
-        means
+        totals.as_ref().map_or(means, Totals::ratios)
     };
 
-    // Build column stripes and `over` macros matching Stata's version convention.
-    let mut stripes: Vec<(String, String)> = Vec::with_capacity(p);
-    let mut over_namelist_tokens: Vec<String> = Vec::with_capacity(n_sub);
-    let mut over_label_tokens: Vec<String> = Vec::with_capacity(n_sub);
-
-    if !has_over || !legacy_v15 {
-        stripes = groups.stripes(&vars);
-    } else {
-        for (s_idx, key) in groups.keys.iter().enumerate() {
-            let mut label_parts = Vec::with_capacity(over_vars.len());
-            for (j, ov_name) in over_vars.iter().enumerate() {
-                let val = key[j];
-                let lbl = if !over_nolabel
-                    && let Some(var_ref) = ds.variable(ov_name)
-                    && let Some(lname) = var_ref.value_label_name.as_deref()
-                    && let Some(vtab) = ds.value_labels().get(lname)
-                    && let Ok(code) = i32::try_from(val)
-                    && let Some(text) = vtab.get(&code)
-                {
-                    text.clone()
-                } else {
-                    val.to_string()
-                };
-                label_parts.push(lbl);
-            }
-            let joined = label_parts.join(" ");
-            over_label_tokens.push(joined.clone());
-            let name_tok = if over_vars.len() == 1 && valid_stata_stripe_token(&joined) {
-                joined
-            } else {
-                format!("_subpop_{}", s_idx + 1)
-            };
-            over_namelist_tokens.push(name_tok);
-        }
-        for var in &vars {
-            for tok in &over_namelist_tokens {
-                stripes.push((var.clone(), tok.clone()));
-            }
-        }
-    }
+    // Column stripes and `over` macros have the version convention of Stata.
+    let old_groups = (has_over && legacy_v15).then(|| groups.old_names(ds, over_nolabel, is_ratio));
+    let stripes = match &old_groups {
+        Some((tokens, _)) => with_equations(&names, tokens),
+        None => groups.stripes(&names),
+    };
 
     let mut scalars = BTreeMap::new();
     scalars.insert("N".to_string(), StataScalar::Float(n_total));
@@ -908,35 +1064,43 @@ fn exec_mean_or_total(
     }
     // `mean x y x, over(g)` of version 15 has the equations `x` and `y`.
     let k_eq = if has_over && legacy_v15 {
-        vars.iter().collect::<BTreeSet<_>>().len() as f64
+        names.iter().collect::<BTreeSet<_>>().len() as f64
     } else {
         1.0
     };
     scalars.insert("k_eq".to_string(), StataScalar::Float(k_eq));
+    if is_ratio {
+        scalars.insert("k_eform".to_string(), StataScalar::Float(0.0));
+    }
     if let Some(g) = n_clust {
         scalars.insert("N_clust".to_string(), StataScalar::Float(g as f64));
     }
-    let rank = crate::estimation::fixreg_bridge::scale_invariant_rank_row_major(&v, p);
+    // Black-box Stata 19.5: the rank is full if the first row has a missing covariance.
+    let rank = if is_ratio && v[..p].iter().any(|x| x.is_nan()) {
+        p
+    } else {
+        let known = |x: &f64| if is_ratio && x.is_nan() { 0.0 } else { *x };
+        let known: Vec<f64> = v.iter().map(known).collect();
+        crate::estimation::fixreg_bridge::scale_invariant_rank_row_major(&known, p)
+    };
     scalars.insert("rank".to_string(), StataScalar::Float(rank as f64));
 
     let mut macros = BTreeMap::new();
     let vce_label = if cluster_var.is_some() {
         "cluster"
+    } else if is_ratio && (names_vce || !is_pw) {
+        "linearized"
     } else if is_pw {
         "robust"
     } else {
         "analytic"
     };
-    let (cmd_name, depvar_name, title_str) = if is_total {
-        ("total", "Total", "Total estimation")
-    } else {
-        ("mean", "Mean", "Mean estimation")
-    };
+    let title_str = format!("{depvar_name} estimation");
     for (key, val) in [
         ("cmd", cmd_name),
         ("depvar", depvar_name),
         ("vce", vce_label),
-        ("title", title_str),
+        ("title", &title_str),
         ("estat_cmd", "estat_vce_only"),
         ("predict", "_no_predict"),
         ("marginsnotok", "_ALL"),
@@ -947,6 +1111,11 @@ fn exec_mean_or_total(
         macros.insert(key.to_string(), val.to_string());
     }
     macros.insert("varlist".to_string(), vars.join(" "));
+    if is_ratio {
+        macros.insert("vcetype".to_string(), "Linearized".to_string());
+        macros.insert("namelist".to_string(), names.join(" "));
+        macros.insert("cmdline".to_string(), format!("ratio {}", rest.trim()));
+    }
     if let Some(cv) = &cluster_var {
         macros.insert("vcetype".to_string(), "Robust".to_string());
         macros.insert("clustvar".to_string(), cv.clone());
@@ -957,16 +1126,15 @@ fn exec_mean_or_total(
         if over_nolabel {
             macros.insert("over_nolabel".to_string(), "nolabel".to_string());
         }
-        if legacy_v15 {
-            let names = over_namelist_tokens.join(" ");
-            macros.insert("over_namelist".to_string(), names);
-            macros.insert("over_labels".to_string(), over_label_tokens.join(" "));
+        if let Some((tokens, labels)) = old_groups {
+            macros.insert("over_namelist".to_string(), tokens.join(" "));
+            macros.insert("over_labels".to_string(), labels);
         } else {
             let [found, all] = groups.namelists();
             macros.insert("over_namelist".to_string(), found);
             macros.insert("OVER_NAMELIST".to_string(), all);
         }
-        if !legacy_v15 {
+        if !legacy_v15 && !is_ratio {
             let mdims = if k > 1 {
                 format!("{} _term", over_vars.join(" "))
             } else {
@@ -974,7 +1142,7 @@ fn exec_mean_or_total(
             };
             macros.insert("marg_dims".to_string(), mdims);
         }
-    } else if k > 1 {
+    } else if k > 1 && !is_ratio {
         macros.insert("marg_dims".to_string(), "_term".to_string());
     }
     if let Some(wspec) = &weight {
@@ -983,11 +1151,11 @@ fn exec_mean_or_total(
     }
 
     let mut extra = BTreeMap::new();
-    if !legacy_v15 && !is_total {
+    if !legacy_v15 && summary == Summary::Mean {
         extra.insert("sd".to_string(), row_matrix("y1", &stripes, sd));
     }
     let n_row = if !has_over && k == 1 {
-        vars[0].as_str()
+        names[0].as_str()
     } else {
         "r1"
     };
@@ -998,23 +1166,31 @@ fn exec_mean_or_total(
             row_matrix(n_row, &stripes, sub_n_eff),
         );
     }
-    if use_taylor_vce && !is_total {
+    if is_ratio && p == 1 {
+        for counts in extra.values_mut() {
+            counts.row_stripes.clone_from(&stripes);
+        }
+    }
+    if use_taylor_vce && summary == Summary::Mean {
         extra.insert("V_srs".to_string(), square_matrix(&stripes, v_srs));
     }
     let error_cols: Vec<(String, String)> =
         (1..=p).map(|i| (String::new(), format!("c{i}"))).collect();
-    extra.insert(
-        "error".to_string(),
-        row_matrix("r1", &error_cols, groups.errors(&sub_w_sum, &b_out, &v)),
-    );
+    let errors = match is_ratio {
+        true => groups.ratio_errors(&sub_w_sum, &b_out, &v, &without_ratio, legacy_v15),
+        false => groups.errors(&sub_w_sum, &b_out, &v),
+    };
+    extra.insert("error".to_string(), row_matrix("r1", &error_cols, errors));
     extra.insert("_N_strata".to_string(), constant_matrix(1.0));
-    extra.insert("_N_strata_single".to_string(), constant_matrix(0.0));
+    let is_single = is_ratio && n_clust.unwrap_or(n_rows) == 1;
+    let single = f64::from(u8::from(is_single));
+    extra.insert("_N_strata_single".to_string(), constant_matrix(single));
     extra.insert("_N_strata_certain".to_string(), constant_matrix(0.0));
 
     let result = EstimationResult {
         cmd: cmd_name.to_string(),
         depvar: depvar_name.to_string(),
-        title: title_str.to_string(),
+        title: title_str,
         stripes,
         b: b_out,
         v,
@@ -1063,7 +1239,7 @@ fn exec_proportion_inner(session: &mut StataSession, rest: &str) -> Result<(), S
     let mut over_vars: Vec<String> = Vec::new();
     let mut over_nolabel = false;
     let mut percent = false;
-    let mut citype = "logit".to_string();
+    let mut citype = default_citype(session).to_string();
     let mut saw_citype = false;
     let mut saw_nolabel = false;
     let mut saw_nolegend = false;
@@ -1075,7 +1251,7 @@ fn exec_proportion_inner(session: &mut StataSession, rest: &str) -> Result<(), S
     let mut stdweight_var: Option<String> = None;
     let mut nostdrescale = false;
 
-    for opt in options_with_cluster(session, opts_raw)? {
+    for opt in options_with_cluster(session, opts_raw, parse_vce)? {
         let lower = opt.name.to_ascii_lowercase();
         match lower.as_str() {
             "over" => {
@@ -1144,7 +1320,7 @@ fn exec_proportion_inner(session: &mut StataSession, rest: &str) -> Result<(), S
                 };
                 let raw = raw_opt.trim();
                 if raw.is_empty() {
-                    citype = "logit".to_string();
+                    citype = default_citype(session).to_string();
                     saw_citype = false;
                 } else if matches!(raw, "logit" | "wald" | "normal") {
                     citype = raw.to_string();
@@ -1217,7 +1393,7 @@ fn exec_proportion_inner(session: &mut StataSession, rest: &str) -> Result<(), S
             let replay_citype = if saw_citype {
                 citype
             } else {
-                "logit".to_string()
+                default_citype(session).to_string()
             };
             publish_proportion_r_table(
                 session,
@@ -2051,6 +2227,16 @@ fn exec_proportion_inner(session: &mut StataSession, rest: &str) -> Result<(), S
     Ok(())
 }
 
+/// How the limits of `proportion` are formed without `citype()`. Black-box Stata 19.5: the version
+/// under which the table is shown decides, also when it is shown again.
+pub(crate) fn default_citype(session: &StataSession) -> &'static str {
+    if session.version_num() < 13.0 {
+        "normal"
+    } else {
+        "logit"
+    }
+}
+
 /// Publish proportion-specific `r(table)` (clearing any stale `r()` from prior commands)
 /// with logit-transformed CIs by default (`citype(logit)`), Wald CIs for `citype(wald)`,
 /// and percentage scaling when `percent` is specified. The table is on screen, too.
@@ -2079,6 +2265,7 @@ pub(crate) fn publish_proportion_r_table(
         limits: if citype == "logit" { "Logit" } else { "Normal" },
         title: if percent { "Percent" } else { "" },
         percent,
+        legend: false,
     };
     show_stored_table(session, level, style);
 }
@@ -2117,6 +2304,23 @@ pub(crate) fn store_proportion_r_table(
             MatrixCell::Missing(crate::session::StataMissing::Dot)
         }
     };
+    // Black-box Stata 19.5: with a standard error of zero, as where every row is the level, the old
+    // limits are the proportion. They are missing for a proportion of zero, for a group of one row, in
+    // surveys and without degrees of freedom.
+    let is_old = session.version_num() < 13.0;
+    let e = session.e_returns();
+    let has_limits = is_old
+        && citype != "logit"
+        && e.get_macro("prefix") != Some("svy")
+        && !matches!(e.get_scalar("df_r"), Some(StataScalar::Float(0.0)));
+    let rows = e.get_matrix("_N").map(|rows| rows.values.as_slice());
+    let has_one_row = |j: usize| match rows.and_then(|rows| rows.get(j)) {
+        Some(MatrixCell::Finite(rows)) => *rows < 2.0,
+        _ => false,
+    };
+    let is_exact =
+        |j: usize| has_limits && table_b[j] > 0.0 && table_v[j * p + j] == 0.0 && !has_one_row(j);
+    let exact: Vec<bool> = (0..p).map(is_exact).collect();
     for j in 0..p {
         let bj = table_b[j];
         let vjj = table_v[j * p + j];
@@ -2125,7 +2329,9 @@ pub(crate) fn store_proportion_r_table(
         } else {
             f64::NAN
         };
-        let (ll, ul) = if sej.is_finite() && sej > 0.0 && crit.is_finite() {
+        let (ll, ul) = if exact[j] {
+            (bj, bj)
+        } else if sej.is_finite() && sej > 0.0 && crit.is_finite() {
             if citype == "logit" && bj > 0.0 && bj < 1.0 {
                 let eta = (bj / (1.0 - bj)).ln();
                 let se_eta = sej / (bj * (1.0 - bj));
@@ -2168,6 +2374,16 @@ pub(crate) fn store_proportion_r_table(
         StataMatrix::new(9, p, row_stripes, table_stripes.to_vec(), tvals),
     );
     r.set_scalar("level", StataScalar::Float(level));
+    // `putdocx` names the kind of the limits, which an old version decides here.
+    let fit = session
+        .active_estimation()
+        .filter(|est| is_old && est.cmd == "proportion");
+    let replayed_est = fit.cloned().map(|mut est| {
+        est.esample.clear();
+        est.design.alias_snapshot = None;
+        est.macros.insert("citype".to_string(), citype.to_string());
+        Box::new(est)
+    });
     session.set_displayed_etable(Some(crate::session::DisplayedEtable::Estimation {
         cmd: "proportion".to_string(),
         level,
@@ -2176,6 +2392,6 @@ pub(crate) fn store_proportion_r_table(
         vsquish: false,
         beta: false,
         shown,
-        replayed_est: None,
+        replayed_est,
     }));
 }

@@ -1,0 +1,400 @@
+{
+  "schema_version": 1,
+  "case_id": "text_that_touches_the_word_before",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": {
+      "dataset_label": null,
+      "n_obs": 19,
+      "variables": [
+        {
+          "name": "found",
+          "storage_type": {
+            "kind": "str",
+            "width": 600
+          },
+          "label": null,
+          "display_format": "%600s",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "str",
+              "value": "logit d x, cluster(g)nolog: logit cluster"
+            },
+            {
+              "kind": "str",
+              "value": "logit d x, vce(cluster g)or: logit cluster"
+            },
+            {
+              "kind": "str",
+              "value": "probit d x, level(90)nolog: probit oim"
+            },
+            {
+              "kind": "str",
+              "value": "poisson y1 x, vce(robust)irr: poisson robust"
+            },
+            {
+              "kind": "str",
+              "value": "glm y1 x, family(gaussian)link(identity): glm oim"
+            },
+            {
+              "kind": "str",
+              "value": "tobit y1 x, ll(0)nolog: tobit oim"
+            },
+            {
+              "kind": "str",
+              "value": "ologit o x, cluster(g)nolog: ologit cluster"
+            },
+            {
+              "kind": "str",
+              "value": "xtreg y1 x, re vce(robust)level(90): xtreg robust"
+            },
+            {
+              "kind": "str",
+              "value": "xtreg y1 x, fe cluster(g)nonest: xtreg cluster"
+            },
+            {
+              "kind": "str",
+              "value": "xtgls y1 x, panels(heteroskedastic)corr(ar1): xtgls "
+            },
+            {
+              "kind": "str",
+              "value": "ivregress 2sls y1 (x=z), vce(cluster g)first: ivregress cluster"
+            },
+            {
+              "kind": "str",
+              "value": "qreg y1 x, quantile(.5)level(90): qreg iid"
+            },
+            {
+              "kind": "str",
+              "value": "newey y1 x, lag(1)force: newey "
+            },
+            {
+              "kind": "str",
+              "value": "regress y1 x, vce(cluster g)noheader: regress cluster"
+            },
+            {
+              "kind": "str",
+              "value": "logit d x, constraints(1)nolog vce(robust): logit robust"
+            },
+            {
+              "kind": "str",
+              "value": "logit d x, level (90)nolog: logit oim"
+            },
+            {
+              "kind": "str",
+              "value": "logit d x, cluster(g)nosuch: 198"
+            },
+            {
+              "kind": "str",
+              "value": "One thing/Two things/Three \"things\"/abc"
+            },
+            {
+              "kind": "str",
+              "value": "merge"
+            }
+          ]
+        },
+        {
+          "name": "first",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -0.0033735913855558034
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -0.0033735913855558034
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -0.0021141797803990296
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.12061689506138171
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307329003963
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307329003968
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.012653518072901717
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307329003957
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9507339294752832
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9433140060436758
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.1873589164785512
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.0
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307329003963
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.9508307329003963
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -0.0033735913855558034
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": -0.0033735913855558034
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 60.0
+              }
+            }
+          ]
+        },
+        {
+          "name": "last",
+          "storage_type": {
+            "kind": "double"
+          },
+          "label": null,
+          "display_format": "%10.0g",
+          "value_label_name": null,
+          "values": [
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0013758146679363362
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.001375814667936333
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.0026499012545967947
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.00012071505086687077
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.006962763618873372
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.006730671498244259
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.00023723278817535794
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.01557685425326142
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.015584875330186869
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.007180752300239764
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 1.2421897766885688
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.026583440088467993
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.007001322494534547
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.015576854253261425
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.006858671723240651
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 0.00674740983576737
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "missing",
+                "value": "."
+              }
+            },
+            {
+              "kind": "numeric",
+              "value": {
+                "kind": "finite",
+                "value": 2.0
+              }
+            }
+          ]
+        }
+      ],
+      "value_labels": {},
+      "characteristics": [],
+      "sort_keys": [],
+      "unordered_tie_keys": null
+    },
+    "stdout": "Number of observations (_N) was 0, now 60.\n\nTime variable: t, 1 to 60\n        Delta: 1 unit\n. foreach command in \"logit d x, cluster(g)nolog\" \"logit d x, vce(cluster g)or\" \"probit d x, level(90)nolog\" \"poisson y1 x, vce(robust)irr\" \"glm y1 x, family(gaussian)link(identity)\" \"tobit y1 x, ll(0)nolog\" \"ologit o x, cluster(g)nolog\" \"xtreg y1 x, re v\n> ce(robust)level(90)\" \"xtreg y1 x, fe cluster(g)nonest\" \"xtgls y1 x, panels(heteroskedastic)corr(ar1)\" \"ivregress 2sls y1 (x=z), vce(cluster g)first\" \"qreg y1 x, quantile(.5)level(90)\" \"newey y1 x, lag(1)force\" \"regress y1 x, vce(cluster g)noheader\" \"log\n> it d x, constraints(1)nolog vce(robust)\" \"logit d x, level (90)nolog\" \"logit d x, cluster(g)nosuch\" {\n  2.     capture quietly `command'\n  3.     local rc = _rc\n  4.     if `rc' frame post out (\"`command': `rc'\") (.) (.)\n  5.     else {\n  6.         matrix b = e(b)\n  7.         matrix V = e(V)\n  8.         frame post out (\"`command': `e(cmd)' `e(vce)'\") (b[1,1]) (V[1,1])\n  9.     }\n 10. }\n. label variable x\"One thing\"\n(file touching.txt not found)\n",
+    "output_files": {},
+    "completed": true
+  }
+}

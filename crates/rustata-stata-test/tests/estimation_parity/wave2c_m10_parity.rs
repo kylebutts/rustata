@@ -662,7 +662,8 @@ gen double y = 1.0 + 0.8*d1 + 0.4*x1 - 0.3*x2 + e
         // Still-unimplemented ivreg2 options stay fail-closed r(199)
         ("ivreg2 y x1 x2 (d1 = z1 z2), savesfirst", 199),
         ("ivreg2 y x1 x2 (d1 = z1 z2), savesfprefix(sf_)", 199),
-        ("ivreg2 y x1 x2 (d1 = z1 z2), liml", 199),
+        ("ivreg2 y x1 x2 (d1 = z1 z2), liml kclass(.5)", 199),
+        ("ivreg2 y x1 x2 (d1 = z1 z2), kclass(1e6)", 199),
         ("ivreg2 y x1 x2 (d1 = z1 z2), cue", 199),
         // ivregress no-endog & malformed IV clause errors
         ("ivregress 2sls y, noconstant", 498),

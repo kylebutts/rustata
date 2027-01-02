@@ -692,7 +692,7 @@ describe("files", () => {
 
     store.setDocText("display 1+1\n");
     await store.runDocument();
-    expect(script.calls("session.eval").at(-1)?.params).toEqual({ code: "display 1+1" });
+    expect(script.calls("session.eval").at(-1)?.params).toEqual({ code: "display 1+1", selection: true });
     expect(script.calls("session.run_file")).toHaveLength(0);
 
     expect(await store.saveDoc()).toBe(false);

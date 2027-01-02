@@ -73,6 +73,42 @@ scalar rc_empty = _rc
     run(&case);
 }
 
+/// Before version 19, `matrix accum` and `matrix vecaccum` need two rows with a weight, but for
+/// iweights.
+#[test]
+fn matrix_accum_of_one_row_by_version() {
+    let script = r#"
+clear all
+set obs 3
+gen a = _n
+gen b = _n^2
+gen byte two = 2
+gen byte only = 2 * (_n == 2)
+program one_row
+    args weight rows
+    foreach what in "accum C = a b" "vecaccum C = a b" {
+        capture matrix `what' `weight' `rows', noconstant
+        if _rc display _rc
+        else display "0 " r(N) " " C[1, 1]
+        capture matrix drop C
+    }
+end
+foreach version in 11 17 18.5 19 {
+    display "version `version'"
+    version `version'
+    one_row "" "in 2"
+    one_row "" "in 1/2"
+    one_row "" "if a > 5"
+    one_row "[fw = two]" "in 2"
+    one_row "[fw = only]"
+    one_row "[aw = two]" "in 2"
+    one_row "[pw = two]" "in 2"
+    one_row "[iw = two]" "in 2"
+}
+"#;
+    run(&DiffCase::new("matrix_accum_of_one_row", script).compare_stdout(true));
+}
+
 #[test]
 fn matrix_score_matches_stata() {
     let script = r#"

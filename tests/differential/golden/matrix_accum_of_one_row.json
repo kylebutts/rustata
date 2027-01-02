@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "case_id": "matrix_accum_of_one_row",
+  "reference_engine": "stata-se",
+  "observation": {
+    "observed_rc": 0,
+    "scalars": {},
+    "matrices": {},
+    "sample": null,
+    "dataset": null,
+    "stdout": "Number of observations (_N) was 0, now 3.\nversion 11\n2001\n2001\n0 2 5\n0 2 9\n2000\n2000\n2001\n2001\n2001\n2001\n2001\n2001\n2001\n2001\n0 2 8\n0 2 16\nversion 17\n2001\n2001\n0 2 5\n0 2 9\n2000\n2000\n2001\n2001\n2001\n2001\n2001\n2001\n2001\n2001\n0 2 8\n0 2 16\nversion 18.5\n2001\n2001\n0 2 5\n0 2 9\n2000\n2000\n2001\n2001\n2001\n2001\n2001\n2001\n2001\n2001\n0 2 8\n0 2 16\nversion 19\n0 1 4\n0 1 8\n0 2 5\n0 2 9\n2000\n2000\n0 2 8\n0 2 16\n0 2 8\n0 2 16\n0 1 4\n0 1 8\n0 2 8\n0 2 16\n0 2 8\n0 2 16\n",
+    "output_files": {},
+    "completed": true
+  }
+}

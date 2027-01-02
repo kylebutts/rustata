@@ -15,9 +15,11 @@
 //!   `prehead()`/`posthead()`/`prefoot()`/`postfoot()`, `label`, `coeflabels()`, `wrap`, and
 //!   `compress`.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::Path;
+use std::rc::Rc;
 
 use crate::commands::{ParsedOption, parse_options, split_options};
 use crate::estimation::estout::{
@@ -1795,6 +1797,15 @@ fn parse_estout_level(arg: &str) -> Result<u32, SessionError> {
     Ok(val as u32)
 }
 
+/// `e(df_r)` as `estout` reads it: a number that a program stored as a text counts too.
+pub(crate) fn residual_df(store: &ReturnStore) -> Option<f64> {
+    match store.get_scalar("df_r") {
+        Some(StataScalar::Float(df)) => Some(*df).filter(|df| df.is_finite()),
+        _ => store.macro_number("df_r"),
+    }
+    .filter(|df| *df > 0.0)
+}
+
 /// Two-sided critical value for `level`% confidence intervals (Student t with `df_r`, or normal).
 pub(crate) fn ci_critical_value(df_r: Option<f64>, level: u32) -> f64 {
     let prob = 0.5 + f64::from(level) / 200.0;
@@ -3235,6 +3246,35 @@ struct Model {
     transformed: HashMap<(String, String), TransformedCell>,
     /// Term labels flagged discrete (`1`) under `margin`.
     discrete_terms: HashSet<String>,
+    /// The columns of the matrices of `store` that were looked at.
+    columns: RefCell<HashMap<String, Rc<Columns>>>,
+}
+
+/// Where a matrix has each coefficient, in order if it has it more than once.
+#[derive(Debug, Default)]
+struct Columns {
+    /// By equation and display term.
+    of_equation: HashMap<(String, String), Vec<usize>>,
+    /// By display term in all equations.
+    of_any: HashMap<String, Vec<usize>>,
+    /// Whether no equation has a name.
+    is_unnamed: bool,
+}
+
+impl Columns {
+    fn of(stripes: &[(String, String)]) -> Self {
+        let mut columns = Self {
+            is_unnamed: stripes.iter().all(|(eq, _)| norm_eq(eq).is_empty()),
+            ..Self::default()
+        };
+        for (j, (eq, term)) in stripes.iter().enumerate() {
+            let term = strip_flags(term);
+            columns.of_any.entry(term.clone()).or_default().push(j);
+            let name = (norm_eq(eq).to_string(), term);
+            columns.of_equation.entry(name).or_default().push(j);
+        }
+        columns
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -3344,6 +3384,7 @@ impl Model {
             has_transform: false,
             transformed: HashMap::new(),
             discrete_terms,
+            columns: RefCell::default(),
         }
     }
 
@@ -3426,6 +3467,7 @@ impl Model {
                     has_transform: self.has_transform,
                     transformed,
                     discrete_terms: self.discrete_terms.clone(),
+                    columns: RefCell::default(),
                 }
             })
             .collect();
@@ -3447,27 +3489,32 @@ impl Model {
         let (eq, key) = self.keys.get(coef)?;
         let eq = self.unstack_eq.as_ref().unwrap_or(eq);
         let (term, occurrence) = split_occurrence(key);
-        let nth = |same_eq: &dyn Fn(&str) -> bool| {
-            m.col_stripes
-                .iter()
-                .enumerate()
-                .filter(|(_, (e, t))| same_eq(e) && strip_flags(t) == term)
-                .nth(occurrence)
-                .map(|(j, _)| j)
-        };
-        let col = nth(&|e| norm_eq(e) == eq).or_else(|| {
+        let columns = self.columns_of(matrix, m);
+        let nth = |places: Option<&Vec<usize>>| places?.get(occurrence).copied();
+        let name = (eq.clone(), term.to_string());
+        let col = nth(columns.of_equation.get(&name)).or_else(|| {
             if self.unstack_eq.is_some() {
                 // Under `unstack`, only fall back when the auxiliary matrix has no named
                 // equations at all; never pull a value from a different equation (e.g. a leftover
                 // `e(sd)` from an earlier `estpost tabstat`).
-                let all_unnamed = m.col_stripes.iter().all(|(e, _)| norm_eq(e).is_empty());
-                all_unnamed.then(|| nth(&|_| true)).flatten()
+                nth(columns.of_any.get(term).filter(|_| columns.is_unnamed))
             } else {
                 // A single-equation model's auxiliary matrices may name the equation differently.
-                (self.eqs.len() <= 1).then(|| nth(&|_| true)).flatten()
+                nth(columns.of_any.get(term).filter(|_| self.eqs.len() <= 1))
             }
         })?;
         Some(StatVal::from_cell(m.values.get(col)))
+    }
+
+    /// The columns of `m`, the matrix `name` of the stored results.
+    fn columns_of(&self, name: &str, m: &StataMatrix) -> Rc<Columns> {
+        let mut known = self.columns.borrow_mut();
+        if let Some(columns) = known.get(name) {
+            return Rc::clone(columns);
+        }
+        let columns = Rc::new(Columns::of(&m.col_stripes));
+        known.insert(name.to_string(), Rc::clone(&columns));
+        columns
     }
 
     fn b(&self, coef: &str) -> Option<f64> {
@@ -3523,10 +3570,7 @@ impl Model {
     }
 
     fn df_r(&self) -> Option<f64> {
-        match self.store.get_scalar("df_r") {
-            Some(StataScalar::Float(v)) if v.is_finite() && *v > 0.0 => Some(*v),
-            _ => None,
-        }
+        residual_df(&self.store)
     }
 
     fn has_coef(&self, coef: &str) -> bool {
@@ -5611,8 +5655,7 @@ fn build_plan(
         model.eform = opts.model_eform(orig_idx);
         if let Some(spec) = &opts.transform {
             model.has_transform = true;
-            let df_r =
-                lookup_model_scalar(&model.store, "df_r").filter(|d| d.is_finite() && *d > 0.0);
+            let df_r = residual_df(&model.store);
             let crit = ci_critical_value(df_r, opts.ci_level());
             let b_mat = model.store.get_matrix("b");
             let v_mat = model.store.get_matrix("V");
@@ -5693,8 +5736,12 @@ fn build_plan(
     };
     let hidden: HashSet<String> = coefs.iter().filter(is_hidden).cloned().collect();
     let own = |m: &Model| {
+        let mut places = HashMap::new();
+        for (place, own) in m.own.iter().enumerate() {
+            places.entry(own).or_insert(place);
+        }
         let mut keys: Vec<String> = m.keys.keys().cloned().collect();
-        keys.sort_by_cached_key(|key| m.own.iter().position(|own| *own == m.keys[key]));
+        keys.sort_by_cached_key(|key| places.get(&m.keys[key]).copied());
         (m.unstack_eq.clone().unwrap_or_default(), keys)
     };
     let columns: Vec<(String, Vec<String>)> = models.iter().map(own).collect();
@@ -5832,7 +5879,7 @@ impl Plan {
             let bound = if side < 0.0 { lo } else { hi };
             return Some(bound.map_or(StatVal::Dot, StatVal::Finite));
         }
-        let df_r = lookup_model_scalar(&m.store, "df_r").filter(|d| d.is_finite() && *d > 0.0);
+        let df_r = residual_df(&m.store);
         let crit = ci_critical_value(df_r, self.opts.ci_level());
         let bound = match se {
             StatVal::Finite(se) if se.is_finite() => b + side * crit * se,

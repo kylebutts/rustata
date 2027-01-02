@@ -26,7 +26,7 @@ use crate::byte_text::truncate_label_bytes;
 use crate::commands::io::{Offsets, push_delimited_number};
 use crate::commands::{
     eval_row_mask, extract_if_in, is_reserved_stata_name, is_valid_stata_name_syntax,
-    is_valid_stata_varname, parse_options, resolve_varlist, split_options, split_quoted_tokens,
+    is_valid_stata_varname, parse_options, split_options, split_quoted_tokens,
     unquote_stata_string,
 };
 use crate::dataset::{
@@ -988,46 +988,6 @@ fn format_width(fmt: &str) -> usize {
     digits.parse().unwrap_or(9)
 }
 
-/// Resolve `outfile`'s varlist while preserving repeated variables in exact user order
-/// (`outfile s1 s2 s1 using ...` emits `s1`, `s2`, `s1` on every row, matching Stata).
-fn resolve_outfile_varlist(
-    dataset: &crate::dataset::StataDataset,
-    raw: &str,
-) -> Result<Vec<String>, SessionError> {
-    let cleaned = raw.replace(['(', ')'], " ");
-    let raw_toks: Vec<&str> = cleaned.split_whitespace().collect();
-    if raw_toks.is_empty() {
-        return Ok(dataset.variables().iter().map(|v| v.name.clone()).collect());
-    }
-    // Re-join spaced range syntax (`v1 - v2`, `v1- v2`, `v1 -v2`) identically to `resolve_varlist`.
-    let mut items: Vec<String> = Vec::with_capacity(raw_toks.len());
-    let mut i = 0usize;
-    while i < raw_toks.len() {
-        let tok = raw_toks[i];
-        if tok == "-" && !items.is_empty() && i + 1 < raw_toks.len() {
-            let prev = items.last_mut().expect("non-empty items");
-            prev.push('-');
-            prev.push_str(raw_toks[i + 1]);
-            i += 2;
-        } else if tok.ends_with('-') && tok.len() > 1 && i + 1 < raw_toks.len() {
-            items.push(format!("{tok}{}", raw_toks[i + 1]));
-            i += 2;
-        } else if tok.starts_with('-') && tok.len() > 1 && !items.is_empty() {
-            let prev = items.last_mut().expect("non-empty items");
-            prev.push_str(tok);
-            i += 1;
-        } else {
-            items.push(tok.to_string());
-            i += 1;
-        }
-    }
-    let mut out = Vec::with_capacity(items.len());
-    for item in items {
-        out.extend(resolve_varlist(dataset, &item, false)?);
-    }
-    Ok(out)
-}
-
 /// `outfile [varlist] using filename [if] [in] [, comma noquote nolabel replace runtogether wide]`.
 fn exec_outfile(session: &mut StataSession, rest: &str) -> Result<(), SessionError> {
     let (main, opts_raw) = split_options(rest);
@@ -1038,7 +998,7 @@ fn exec_outfile(session: &mut StataSession, rest: &str) -> Result<(), SessionErr
     }
     // Black-box StataNow/SE 19.5 precedence: varlist (`r(111)`) -> empty `using ""` (`r(198)`)
     // -> `if`/`in` (`r(111)`) -> options (`r(198)`).
-    let names = resolve_outfile_varlist(session.dataset(), &varlist)?;
+    let names = crate::commands::resolve_exported_vars(session.dataset(), &varlist)?;
     if file.trim().is_empty() {
         return Err(SessionError::syntax("invalid file specification"));
     }
@@ -1047,31 +1007,33 @@ fn exec_outfile(session: &mut StataSession, rest: &str) -> Result<(), SessionErr
         (false, true, true, false, false, false);
     let mut unimpl_opt: Option<String> = None;
     for opt in parse_options(opts_raw)? {
-        match opt.name.as_str() {
-            "comma" => comma = true,
-            "noquote" => quote = false,
-            "nolabel" => labels = false,
+        let n = opt.raw_name.as_str();
+        let again = opt_is(n, "comma", 1) && comma
+            || opt_is(n, "noquote", 3) && !quote
+            || opt_is(n, "nolabel", 3) && !labels
+            || opt_is(n, "wide", 1) && wide;
+        if again || opt.arg.is_some() || n != opt.name {
+            return Err(SessionError::option_not_allowed(n));
+        }
+        match n {
+            n if opt_is(n, "comma", 1) => comma = true,
+            n if opt_is(n, "noquote", 3) => quote = false,
+            n if opt_is(n, "nolabel", 3) => labels = false,
             "replace" => {
-                if opt.raw_name != "replace" || opt.arg.is_some() {
-                    return Err(SessionError::option_not_allowed(&opt.raw_name));
-                }
                 if replace {
                     return Err(SessionError::syntax("option replace repeated"));
                 }
                 replace = true;
             }
             // Rustata never wraps long lines, which is `wide`'s layout.
-            "wide" => wide = true,
+            n if opt_is(n, "wide", 1) => wide = true,
             "runtogether" => {
-                if opt.raw_name != "runtogether" || opt.arg.is_some() {
-                    return Err(SessionError::option_not_allowed(&opt.raw_name));
-                }
                 if runtogether {
                     return Err(SessionError::syntax("option runtogether repeated"));
                 }
                 runtogether = true;
             }
-            n if opt_is(n, "dictionary", 4) || n == "missing" => {
+            n if opt_is(n, "dictionary", 1) => {
                 if unimpl_opt.is_none() {
                     unimpl_opt = Some(n.to_string());
                 }
@@ -1334,6 +1296,16 @@ fn after_web_scheme(name: &str) -> Option<&str> {
     })
 }
 
+/// Whether `name` is an address and not a file, also one that only Stata can reach.
+pub(crate) fn is_web_address(name: &str) -> bool {
+    after_web_scheme(name).is_some()
+        || (name.get(..6)).is_some_and(|start| start.eq_ignore_ascii_case("ftp://"))
+}
+
+pub(crate) fn writes_to_the_web() -> SessionError {
+    SessionError::runtime(633, "may not write files over Internet")
+}
+
 /// What `copy, text` makes of a file: every `\r\n` and `\r` is a line end, and the last line
 /// gets one if it has none (black-box Stata 19.5 on Linux).
 fn with_plain_line_ends(bytes: &[u8]) -> Vec<u8> {
@@ -1369,15 +1341,12 @@ fn exec_copy(session: &mut StataSession, rest: &str) -> Result<(), SessionError>
     };
     let (from, to) = (unquote_stata_string(from)?, unquote_stata_string(to)?);
     if after_web_scheme(&to).is_some() {
-        return Err(SessionError::runtime(
-            633,
-            "may not write files over Internet",
-        ));
+        return Err(writes_to_the_web());
     }
     if after_web_scheme(&from).is_some() {
         return copy_from_web(session, &from, &to, replace, text);
     }
-    if (from.get(..6)).is_some_and(|start| start.eq_ignore_ascii_case("ftp://")) {
+    if is_web_address(&from) {
         return Err(SessionError::not_implemented("copy from ftp://"));
     }
     let from = session.resolve_read_path(from)?;
@@ -1513,6 +1482,9 @@ fn exec_saveold(session: &mut StataSession, rest: &str) -> Result<(), SessionErr
     if file.is_empty() {
         return Err(SessionError::syntax("filename required"));
     }
+    if is_web_address(&file) {
+        return Err(writes_to_the_web());
+    }
     let (disk_path, recorded_path) = resolve_classic_default_ext(&file, ".dta");
     let path = session.resolve_write_path(disk_path)?;
     if session.fs_is_dir(&path) {
@@ -1610,19 +1582,17 @@ fn exec_sysuse(session: &mut StataSession, rest: &str) -> Result<(), SessionErro
             )),
         };
     }
-    let mut clear = false;
+    let (mut clear, mut replace) = (false, false);
     for opt in options {
-        match opt.name.as_str() {
-            "clear" => clear = true,
+        match opt.raw_name.as_str() {
+            "clear" if opt.arg.is_none() && !clear => clear = true,
+            "replace" if opt.arg.is_none() && !replace => replace = true,
             other => return Err(SessionError::option_not_allowed(other)),
         }
     }
     // Black-box Stata 19.5: `sysuse` appends `.dta` whenever the name does not already end with
     // case-sensitive `.dta` (it does not apply classic dot-stripping or dotfile rules).
-    let raw_file = unquote_stata_string(main.trim())?;
-    if raw_file.is_empty() {
-        return Err(SessionError::syntax("filename required"));
-    }
+    let raw_file = crate::commands::webuse::one_file_name(main)?;
     let file = if raw_file.ends_with(".dta") {
         raw_file
     } else {
@@ -1773,12 +1743,10 @@ fn exec_sysuse(session: &mut StataSession, rest: &str) -> Result<(), SessionErro
             (found_abs_text.clone(), found_abs_text)
         }
     });
-    let quoted = format!("`\"{use_path}\"'{}", if clear { ", clear" } else { "" });
-    crate::commands::io::exec_use(session, &quoted)?;
-    session.dataset_mut().set_source_path(Some(fn_text.clone()));
-    let r = session.r_returns_mut();
-    r.clear();
-    r.set_macro("fn", fn_text);
+    // Black-box Stata 19.5: `r(fn)` is there whether or not the file is then loaded.
+    session.r_returns_mut().set_macro("fn", fn_text.clone());
+    crate::commands::io::use_file(session, use_path, clear || replace, false)?;
+    session.dataset_mut().set_source_path(Some(fn_text));
     Ok(())
 }
 
@@ -1806,10 +1774,17 @@ fn sysuse_dir(session: &mut StataSession, all: bool) -> Result<(), SessionError>
         if dir.as_os_str().is_empty() {
             dir.push(".");
         }
+        // A folder outside the one that the session is confined to is not read.
+        if session.resolve_dir_path(&dir).is_err() {
+            continue;
+        }
         // A folder that cannot be read has nothing to offer.
         let folders = session.fs_list_dir(&dir, "dirs").unwrap_or_default();
         let folders = folders.iter().filter(|name| name.chars().count() == 1);
         for folder in folders.map(|name| dir.join(name)).chain([dir.clone()]) {
+            if session.resolve_dir_path(&folder).is_err() {
+                continue;
+            }
             let files = session.fs_list_dir(&folder, "files").unwrap_or_default();
             names.extend(files.into_iter().filter(|name| {
                 let stem = name.strip_suffix(".dta");
