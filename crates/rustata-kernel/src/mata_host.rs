@@ -6458,37 +6458,71 @@ fn decode_relative_path(raw: &str) -> PathBuf {
     }
 }
 
-/// Verify that every component of `rel` below `base` matches an on-disk directory entry
-/// verbatim without dereferencing the leaf symlink or inspecting ancestors above `base`.
-fn has_exact_relative_spelling(base: &Path, rel: &Path) -> bool {
+/// Canonical directory `dir` iff `findfile()` may search or list it: it must be an existing
+/// directory outside every StataCorp installation and, in a confined session, beneath the
+/// workspace root or a granted ado directory (never an outside directory or the parent of a
+/// single-file grant).
+fn searchable_findfile_dir(session: &StataSession, dir: &Path) -> Option<PathBuf> {
+    let canonical = std::fs::canonicalize(dir).ok()?;
+    if !canonical.is_dir()
+        || is_stata_installation_dir(&canonical)
+        || !session.workspace_policy().contains_canonical(&canonical)
+    {
+        return None;
+    }
+    Some(canonical)
+}
+
+/// Verify that `base` and every directory entered while walking `rel` stay outside StataCorp
+/// installations and inside the session's searchable directories (workspace root or granted ado
+/// directories when confined). When `check_entry_spelling` is `true`, also verify that every
+/// component of `rel` matches an on-disk directory entry verbatim without dereferencing the leaf
+/// symlink or inspecting ancestors above `base`.
+fn check_relative_findfile_path(
+    session: &StataSession,
+    base: &Path,
+    rel: &Path,
+    check_entry_spelling: bool,
+) -> bool {
     use std::path::Component;
     let mut cur = if base.as_os_str().is_empty() {
         PathBuf::from(".")
     } else {
         base.to_path_buf()
     };
+    if searchable_findfile_dir(session, &cur).is_none() {
+        return false;
+    }
     for comp in rel.components() {
         match comp {
             Component::CurDir => {
-                if !cur.is_dir() {
+                if searchable_findfile_dir(session, &cur).is_none() {
                     return false;
                 }
             }
             Component::ParentDir => {
-                if !cur.is_dir() {
+                if searchable_findfile_dir(session, &cur).is_none() {
                     return false;
                 }
                 cur.push("..");
+                if searchable_findfile_dir(session, &cur).is_none() {
+                    return false;
+                }
             }
             Component::Normal(name) => {
-                let Ok(entries) = std::fs::read_dir(&cur) else {
+                let Some(searchable) = searchable_findfile_dir(session, &cur) else {
                     return false;
                 };
-                if !entries
-                    .filter_map(Result::ok)
-                    .any(|entry| entry.file_name() == name)
-                {
-                    return false;
+                if check_entry_spelling {
+                    let Ok(entries) = std::fs::read_dir(searchable) else {
+                        return false;
+                    };
+                    if !entries
+                        .filter_map(Result::ok)
+                        .any(|entry| entry.file_name() == name)
+                    {
+                        return false;
+                    }
                 }
                 cur.push(name);
             }
@@ -6509,15 +6543,18 @@ fn is_findable_file(session: &StataSession, dir: &str, rel: &str, candidate: &st
     if !std::fs::metadata(&path).is_ok_and(|meta| meta.is_file()) {
         return false;
     }
-    // On a case-folding volume check the requested directory-entry names below `dir`
-    // without dereferencing a leaf symlink (which may point to a differently cased target).
-    if cfg!(target_os = "macos")
-        && !has_exact_relative_spelling(&session.lexical_path(dir), &decode_relative_path(rel))
-    {
+    let real = std::fs::canonicalize(&path).unwrap_or(path);
+    if real.parent().is_some_and(is_stata_installation_dir) {
         return false;
     }
-    let real = std::fs::canonicalize(&path).unwrap_or(path);
-    !real.parent().is_some_and(is_stata_installation_dir)
+    // Check directory confinement/clean-room access along `dir` + `rel` and, on macOS's
+    // case-folding volumes, verify each entry name verbatim without dereferencing a leaf symlink.
+    check_relative_findfile_path(
+        session,
+        &session.lexical_path(dir),
+        &decode_relative_path(rel),
+        cfg!(target_os = "macos"),
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -9166,24 +9203,17 @@ end
         std::os::unix::fs::symlink(src.join("FOO.ado"), work.join("foo.ado")).unwrap();
         std::os::unix::fs::symlink(src.join("bar.ado"), work.join("alias.ado")).unwrap();
 
-        // Direct spelling helper checks (exercised on both Linux and macOS).
-        assert!(has_exact_relative_spelling(&work, Path::new("foo.ado")));
-        assert!(!has_exact_relative_spelling(&work, Path::new("FOO.ado")));
-        assert!(!has_exact_relative_spelling(&work, Path::new("ALIAS.ado")));
-        assert!(has_exact_relative_spelling(
-            &work,
-            Path::new("sub/nested.ado")
-        ));
-        assert!(!has_exact_relative_spelling(
-            &work,
-            Path::new("Sub/nested.ado")
-        ));
-        assert!(!has_exact_relative_spelling(
-            &work,
-            Path::new("f/fupper.ado")
-        ));
-
+        fn exact(session: &StataSession, base: &Path, rel: &str) -> bool {
+            check_relative_findfile_path(session, base, Path::new(rel), true)
+        }
         let mut session = StataSession::new(&work);
+        // Direct spelling helper checks (exercised on both Linux and macOS).
+        assert!(exact(&session, &work, "foo.ado"));
+        assert!(!exact(&session, &work, "FOO.ado"));
+        assert!(!exact(&session, &work, "ALIAS.ado"));
+        assert!(exact(&session, &work, "sub/nested.ado"));
+        assert!(!exact(&session, &work, "Sub/nested.ado"));
+        assert!(!exact(&session, &work, "f/fupper.ado"));
         assert_eq!(
             find_file_on_path(&session, "foo.ado", None).as_deref(),
             Some("./foo.ado")
@@ -9215,5 +9245,154 @@ end
             Some("./inroot.ado")
         );
         assert_eq!(find_file_on_path(&session, "INROOT.ado", None), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn findfile_spelling_walk_enforces_clean_room_and_confinement() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        fn exact(session: &StataSession, base: &Path, rel: &str) -> bool {
+            check_relative_findfile_path(session, base, Path::new(rel), true)
+        }
+
+        let root = tempfile::tempdir().unwrap();
+        let ws = root.path().join("ws");
+        let outside = root.path().join("outside");
+        let stata_root = root.path().join("stata19");
+        let stata_base = stata_root.join("ado/base");
+        let plus = root.path().join("user_ado/plus");
+
+        std::fs::create_dir_all(ws.join("sub")).unwrap();
+        std::fs::create_dir_all(outside.join("Secret")).unwrap();
+        std::fs::create_dir_all(stata_base.join("r")).unwrap();
+        std::fs::create_dir_all(stata_base.join("z")).unwrap();
+        std::fs::create_dir_all(plus.join("d")).unwrap();
+        std::fs::create_dir_all(plus.join("U")).unwrap();
+
+        std::fs::write(ws.join("ok.txt"), "* ok\n").unwrap();
+        std::fs::write(ws.join("sub/nested.ado"), "* nested\n").unwrap();
+        std::fs::write(outside.join("picked.ado"), "* picked\n").unwrap();
+        std::fs::write(stata_root.join("stata-se"), "").unwrap();
+        std::fs::write(stata_base.join("z/zzbase.ado"), "* base\n").unwrap();
+        std::fs::write(plus.join("d/demo.ado"), "* demo\n").unwrap();
+        std::fs::write(plus.join("U/upper.ado"), "* wrong letter case\n").unwrap();
+
+        std::os::unix::fs::symlink(&stata_base, ws.join("link_to_stata")).unwrap();
+        std::os::unix::fs::symlink(&outside, ws.join("link_to_outside")).unwrap();
+        std::os::unix::fs::symlink(
+            stata_base.join("z/zzbase.ado"),
+            ws.join("link_to_stata_file.ado"),
+        )
+        .unwrap();
+
+        let stata_escape = "r/../../../../ws/ok.txt";
+        let link_stata_escape = "link_to_stata/r/../../../../ws/ok.txt";
+        let link_outside_escape = "link_to_outside/Secret/../../ws/ok.txt";
+        assert!(stata_base.join(stata_escape).is_file());
+        assert!(ws.join(link_stata_escape).is_file());
+        assert!(outside.join("Secret/../../ws/ok.txt").is_file());
+        assert!(ws.join("../ws/ok.txt").is_file());
+        assert!(ws.join(link_outside_escape).is_file());
+
+        // Unrestricted session: StataCorp installation directories are never searched or listed,
+        // even when `..` escapes them to an ordinary file outside the installation.
+        let unconfined = StataSession::new(&ws);
+        let stata_base_str = stata_base.to_string_lossy().into_owned();
+        assert_eq!(
+            find_file_on_path(&unconfined, "zzbase.ado", Some(&stata_base_str)),
+            None
+        );
+        assert!(!exact(&unconfined, &stata_base, "z/zzbase.ado"));
+        assert_eq!(
+            find_file_on_path(&unconfined, "link_to_stata_file.ado", None),
+            None
+        );
+        assert_eq!(
+            find_file_on_path(&unconfined, stata_escape, Some(&stata_base_str)),
+            None
+        );
+        assert!(!exact(&unconfined, &stata_base, stata_escape));
+        assert_eq!(
+            find_file_on_path(&unconfined, link_stata_escape, None),
+            None
+        );
+        assert!(!exact(&unconfined, &ws, link_stata_escape));
+
+        // Confined session: never list outside directories, parent directories above the root,
+        // or the parent of a single-file grant; granted ado directories and in-root `..` stay
+        // searchable with exact-case spelling.
+        let mut confined = StataSession::new(&ws);
+        let mut policy = crate::session::WorkspaceRootPolicy::confined(&ws).unwrap();
+        policy.grant_file(&outside.join("picked.ado")).unwrap();
+        policy.grant_ado_dirs([plus.as_path()]);
+        confined.set_workspace_policy(policy);
+        let outside_str = outside.to_string_lossy().into_owned();
+        let plus_str = plus.to_string_lossy().into_owned();
+
+        assert_eq!(
+            find_file_on_path(&confined, "Secret/../../ws/ok.txt", Some(&outside_str)),
+            None
+        );
+        assert_eq!(
+            find_file_on_path(&confined, "secret/../../ws/ok.txt", Some(&outside_str)),
+            None
+        );
+        assert!(!exact(&confined, &outside, "Secret/../../ws/ok.txt"));
+        assert_eq!(
+            find_file_on_path(&confined, "../ws/ok.txt", Some(".")),
+            None
+        );
+        assert!(!exact(&confined, &ws, "../ws/ok.txt"));
+        assert_eq!(
+            find_file_on_path(&confined, link_outside_escape, None),
+            None
+        );
+        assert!(!exact(&confined, &ws, link_outside_escape));
+        assert_eq!(
+            find_file_on_path(&confined, "picked.ado", Some(&outside_str)),
+            None
+        );
+        assert!(!exact(&confined, &outside, "picked.ado"));
+
+        // In-root `..` and granted ado directories continue to work with exact spelling.
+        assert_eq!(
+            find_file_on_path(&confined, "../sub/nested.ado", Some("sub")).as_deref(),
+            Some("sub/../sub/nested.ado")
+        );
+        assert!(exact(&confined, &ws.join("sub"), "../sub/nested.ado"));
+        assert!(!exact(&confined, &ws.join("sub"), "../Sub/nested.ado"));
+
+        let expected_plus = format!("{plus_str}/d/demo.ado");
+        assert_eq!(
+            find_file_on_path(&confined, "demo.ado", Some(&plus_str)).as_deref(),
+            Some(expected_plus.as_str())
+        );
+        assert_eq!(
+            find_file_on_path(&confined, "upper.ado", Some(&plus_str)),
+            None
+        );
+        assert!(exact(&confined, &plus, "d/demo.ado"));
+        assert!(!exact(&confined, &plus, "d/DEMO.ado"));
+        assert!(!exact(&confined, &plus, "u/upper.ado"));
+        assert!(!exact(&confined, &plus, "../plus/d/demo.ado"));
+
+        // Workspace inside an execute-only (0o711) parent: in-workspace lookups still work and
+        // `../ws/ok.txt` is refused by confinement without listing the parent.
+        let locked_parent = root.path().join("locked_parent");
+        let locked_ws = locked_parent.join("ws");
+        std::fs::create_dir_all(&locked_ws).unwrap();
+        std::fs::write(locked_ws.join("ok.txt"), "* ok\n").unwrap();
+        let mut locked = StataSession::new(&locked_ws);
+        let locked_policy = crate::session::WorkspaceRootPolicy::confined(&locked_ws).unwrap();
+        locked.set_workspace_policy(locked_policy);
+        std::fs::set_permissions(&locked_parent, std::fs::Permissions::from_mode(0o711)).unwrap();
+        let found_ok = find_file_on_path(&locked, "ok.txt", None);
+        let rejected_up = find_file_on_path(&locked, "../ws/ok.txt", Some("."));
+        let spelling_up = exact(&locked, &locked_ws, "../ws/ok.txt");
+        std::fs::set_permissions(&locked_parent, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(found_ok.as_deref(), Some("./ok.txt"));
+        assert_eq!(rejected_up, None);
+        assert!(!spelling_up);
     }
 }

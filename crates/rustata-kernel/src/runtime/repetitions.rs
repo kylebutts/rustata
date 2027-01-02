@@ -263,6 +263,7 @@ mod threads {
 
     /// The number behind `name` in a file of the system that counts in kB, in bytes. `None` if
     /// there is no such file, as on other systems than Linux.
+    #[cfg(not(target_os = "macos"))]
     fn kilobytes(file: &str, name: &str) -> Option<usize> {
         let text = std::fs::read_to_string(file).ok()?;
         let number = text.lines().find_map(|line| line.strip_prefix(name))?;
