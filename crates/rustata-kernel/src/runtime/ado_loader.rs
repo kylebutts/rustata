@@ -397,18 +397,69 @@ pub mod safe_open {
 
             /// Real path of this directory descriptor (`None` where it cannot be queried).
             pub fn real_path(&self) -> io::Result<Option<PathBuf>> {
-                fd_real_path(self.0.as_raw_fd())
+                dir_real_path(self.0.as_raw_fd())
+            }
+
+            /// Whether `name` matches an on-disk entry in this directory descriptor verbatim.
+            /// On macOS this reads the pinned directory stream directly rather than calling
+            /// `F_GETPATH`, which resolves the shared vnode and breaks hard links.
+            #[cfg(target_os = "macos")]
+            pub fn has_exact_entry(&self, name: &OsStr) -> bool {
+                use std::os::fd::IntoRawFd;
+                let Ok(dup) = self.open_subdir(OsStr::new(".")) else {
+                    return false;
+                };
+                let fd = dup.0.into_raw_fd();
+                // SAFETY: `fd` is a freshly opened directory descriptor owned exclusively here.
+                let dir = unsafe { libc::fdopendir(fd) };
+                if dir.is_null() {
+                    // SAFETY: `fdopendir` failed, so `fd` is still owned here and must be closed.
+                    unsafe {
+                        libc::close(fd);
+                    }
+                    return false;
+                }
+                let target = name.as_bytes();
+                let mut found = false;
+                loop {
+                    // SAFETY: `dir` is a valid, unshared `DIR` stream opened above.
+                    let entry = unsafe { libc::readdir(dir) };
+                    if entry.is_null() {
+                        break;
+                    }
+                    // SAFETY: `entry` is non-null from `readdir`; projecting to `d_name` avoids
+                    // materializing `&libc::dirent`, and POSIX guarantees NUL termination.
+                    let entry_name = unsafe {
+                        let ptr = (&raw const (*entry).d_name).cast::<c_char>();
+                        std::ffi::CStr::from_ptr(ptr).to_bytes()
+                    };
+                    if entry_name == target {
+                        found = true;
+                        break;
+                    }
+                }
+                // SAFETY: `dir` is valid and closed once, which also closes `fd`.
+                unsafe {
+                    libc::closedir(dir);
+                }
+                found
+            }
+
+            #[cfg(not(target_os = "macos"))]
+            pub fn has_exact_entry(&self, _name: &OsStr) -> bool {
+                true
             }
         }
 
-        /// Real path of an open descriptor via `/proc/self/fd` (Linux; `None` elsewhere).
+        /// Real path of an open directory descriptor (`/proc/self/fd` on Linux, `F_GETPATH` on
+        /// macOS, `None` elsewhere).
         #[cfg(target_os = "linux")]
-        pub fn fd_real_path(fd: c_int) -> io::Result<Option<PathBuf>> {
+        fn dir_real_path(fd: c_int) -> io::Result<Option<PathBuf>> {
             std::fs::read_link(format!("/proc/self/fd/{fd}")).map(Some)
         }
 
         #[cfg(target_os = "macos")]
-        pub fn fd_real_path(fd: c_int) -> io::Result<Option<PathBuf>> {
+        fn dir_real_path(fd: c_int) -> io::Result<Option<PathBuf>> {
             use std::os::unix::ffi::OsStringExt;
             let mut bytes = vec![0_u8; libc::PATH_MAX as usize];
             // SAFETY: F_GETPATH takes a writable MAXPATHLEN-byte buffer.
@@ -424,13 +475,20 @@ pub mod safe_open {
         }
 
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-        pub fn fd_real_path(_fd: c_int) -> io::Result<Option<PathBuf>> {
+        fn dir_real_path(_fd: c_int) -> io::Result<Option<PathBuf>> {
             Ok(None)
         }
 
-        /// Real path of an open file (`None` where it cannot be queried).
+        /// Real path of an open regular file (`/proc/self/fd` on Linux; `None` elsewhere,
+        /// because macOS `F_GETPATH` resolves the shared vnode and returns an arbitrary link).
+        #[cfg(target_os = "linux")]
         pub fn file_real_path(file: &File) -> io::Result<Option<PathBuf>> {
-            fd_real_path(file.as_raw_fd())
+            dir_real_path(file.as_raw_fd())
+        }
+
+        #[cfg(not(target_os = "linux"))]
+        pub fn file_real_path(_file: &File) -> io::Result<Option<PathBuf>> {
+            Ok(None)
         }
     }
 
@@ -496,6 +554,10 @@ pub mod safe_open {
             pub fn real_path(&self) -> io::Result<Option<PathBuf>> {
                 Ok(None)
             }
+
+            pub fn has_exact_entry(&self, _name: &OsStr) -> bool {
+                true
+            }
         }
 
         pub fn file_real_path(_file: &File) -> io::Result<Option<PathBuf>> {
@@ -558,15 +620,19 @@ pub mod safe_open {
                 root.display()
             )));
         }
+        let real_dir = dir.real_path()?;
         let real = match imp::file_real_path(&file)? {
             Some(path) => path,
-            None => {
-                let mut path = real_root.clone();
-                for part in &parts {
-                    path.push(part);
+            None => match &real_dir {
+                Some(dir_path) => dir_path.join(leaf),
+                None => {
+                    let mut path = real_root.clone();
+                    for part in &parts {
+                        path.push(part);
+                    }
+                    path
                 }
-                path
-            }
+            },
         };
         if !real.starts_with(&real_root) || real == real_root {
             return Err(denied(format!(
@@ -576,7 +642,7 @@ pub mod safe_open {
                 real.display()
             )));
         }
-        if let Some(real_dir) = dir.real_path()?
+        if let Some(real_dir) = &real_dir
             && real.parent() != Some(real_dir.as_path())
         {
             return Err(denied(format!(
@@ -666,6 +732,16 @@ pub mod safe_open {
                 WalkedDirKind::VirtualBuiltinRoot | WalkedDirKind::VirtualBuiltinColorDir => {
                     Ok(None)
                 }
+            }
+        }
+
+        /// Whether `name` matches an on-disk entry in this directory verbatim (macOS APFS
+        /// case-folding check against the pinned directory descriptor; always `true` elsewhere).
+        #[must_use]
+        pub fn has_exact_entry(&self, name: &str) -> bool {
+            match &self.kind {
+                WalkedDirKind::Real(fd) => fd.has_exact_entry(std::ffi::OsStr::new(name)),
+                WalkedDirKind::VirtualBuiltinRoot | WalkedDirKind::VirtualBuiltinColorDir => true,
             }
         }
 
@@ -1589,7 +1665,7 @@ fn locate_named_sources_scoped(
             continue;
         }
         if let Ok((file, real_path)) = dir.open_file(file_name, &clean_room_source_check)
-            && real_path.file_name() == Some(std::ffi::OsStr::new(file_name))
+            && dir.has_exact_entry(file_name)
         {
             found.push(LocatedAdo {
                 search_dir: dir.display().to_path_buf(),
@@ -1607,7 +1683,8 @@ fn locate_named_sources_scoped(
             continue;
         };
         if let Ok((file, real_path)) = letter_dir.open_file(file_name, &clean_room_source_check)
-            && real_path.file_name() == Some(std::ffi::OsStr::new(file_name))
+            && dir.has_exact_entry(&letter)
+            && letter_dir.has_exact_entry(file_name)
         {
             found.push(LocatedAdo {
                 search_dir: dir.display().to_path_buf(),
@@ -14763,5 +14840,95 @@ end
             defines_command(Path::new(&format!("ado/{k}.ado")), "zz_a", a.into());
         }
         assert!(ANSWERS.with_borrow(std::collections::HashMap::len) <= 64);
+    }
+
+    /// Hard-linked `.do` and `.ado` files must work with `do`, autoloading, `which`, and
+    /// `findfile`, while wrong-cased filenames and letter subdirectories are rejected.
+    #[test]
+    fn hard_linked_do_and_ado_files_work_and_letter_case_is_exact() {
+        let td = tempfile::tempdir().unwrap();
+        let root = td.path();
+        let dir1 = root.join("dir1");
+        let dir2 = root.join("dir2");
+        let letter_pkg = root.join("letterpkg");
+        let letter_bad = letter_pkg.join("M");
+        std::fs::create_dir_all(&dir1).unwrap();
+        std::fs::create_dir_all(&dir2).unwrap();
+        std::fs::create_dir_all(&letter_bad).unwrap();
+
+        std::fs::write(dir1.join("hello.do"), "scalar from_do = 42\n").unwrap();
+        std::fs::hard_link(dir1.join("hello.do"), dir2.join("hello.do")).unwrap();
+
+        std::fs::write(
+            dir1.join("mycmd.ado"),
+            "program define mycmd\n    scalar from_ado = 7\nend\n",
+        )
+        .unwrap();
+        std::fs::hard_link(dir1.join("mycmd.ado"), dir2.join("mycmd.ado")).unwrap();
+        std::fs::hard_link(dir1.join("mycmd.ado"), dir1.join("aliascmd.ado")).unwrap();
+        std::fs::write(
+            letter_bad.join("mcmd.ado"),
+            "program define mcmd\n    scalar from_bad = 1\nend\n",
+        )
+        .unwrap();
+
+        // Descriptor-relative opens on cross-directory and same-directory hard links.
+        assert!(safe_open::open_beneath(root, Path::new("dir2/hello.do")).is_ok());
+        let walked1 = safe_open::WalkedDir::open_base(&dir1).unwrap();
+        let walked2 = safe_open::WalkedDir::open_base(&dir2).unwrap();
+        assert!(
+            walked2
+                .open_file("mycmd.ado", &clean_room_source_check)
+                .is_ok()
+        );
+        assert!(
+            walked1
+                .open_file("aliascmd.ado", &clean_room_source_check)
+                .is_ok()
+        );
+        assert!(walked1.has_exact_entry("aliascmd.ado"));
+        assert!(walked2.has_exact_entry("mycmd.ado"));
+        #[cfg(target_os = "macos")]
+        {
+            let walked_letter = safe_open::WalkedDir::open_base(&letter_pkg).unwrap();
+            assert!(!walked1.has_exact_entry("MYCMD.ado"));
+            assert!(!walked_letter.has_exact_entry("m"));
+        }
+
+        let mut session = StataSession::new(root);
+        session
+            .run_script(
+                r#"
+do dir2/hello.do
+adopath ++ dir2
+mycmd
+which mycmd
+findfile mycmd.ado
+adopath ++ dir1
+which aliascmd
+adopath ++ letterpkg
+capture which MYCMD
+scalar rc_upper_file = _rc
+capture which mcmd
+scalar rc_upper_letter = _rc
+capture mcmd
+scalar rc_call_upper_letter = _rc
+"#,
+            )
+            .unwrap();
+        assert_eq!(session.scalar("from_do"), Some(&StataScalar::Float(42.0)));
+        assert_eq!(session.scalar("from_ado"), Some(&StataScalar::Float(7.0)));
+        assert_eq!(
+            session.scalar("rc_upper_file"),
+            Some(&StataScalar::Float(111.0))
+        );
+        assert_eq!(
+            session.scalar("rc_upper_letter"),
+            Some(&StataScalar::Float(111.0))
+        );
+        assert_eq!(
+            session.scalar("rc_call_upper_letter"),
+            Some(&StataScalar::Float(199.0))
+        );
     }
 }

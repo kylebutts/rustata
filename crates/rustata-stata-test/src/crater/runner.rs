@@ -3452,27 +3452,93 @@ fn detect_batch_gui_noop_line(trimmed: &str) -> Option<(&'static str, String)> {
     None
 }
 
-/// An existing path can still need case repair when staging on a case-folding volume.
-/// Compare the spelling of each component so the resulting scripts work on Linux too.
-fn exact_spelling(path: &Path) -> bool {
-    if !cfg!(target_os = "macos") {
-        return true;
-    }
-    // realpath restores the on-disk spelling on macOS. Stop at an alias
-    // (such as /var -> /private/var) rather than requiring identical roots.
-    let Ok(real) = path.canonicalize() else {
+fn dir_has_exact_entry(dir: &Path, name: &std::ffi::OsStr) -> bool {
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
-    for (requested, actual) in path.iter().rev().zip(real.iter().rev()) {
-        if requested != actual {
-            return !requested.eq_ignore_ascii_case(actual);
+    entries
+        .filter_map(Result::ok)
+        .any(|entry| entry.file_name() == name)
+}
+
+/// Verify that every component of `rel` below `base` matches an on-disk directory entry
+/// verbatim, walking `..` step by step without inspecting ancestors above `base` or
+/// dereferencing symlinks.
+fn exact_spelling_components(base: &Path, rel: &Path) -> bool {
+    use std::path::Component;
+    let (mut cur, tail): (PathBuf, PathBuf) = if rel.is_absolute() {
+        let mut base_comps = base.components();
+        let mut rel_comps = rel.components();
+        let mut shared = PathBuf::new();
+        let mut rest = PathBuf::new();
+        loop {
+            match (base_comps.next(), rel_comps.next()) {
+                (Some(b), Some(r)) if b == r => shared.push(b.as_os_str()),
+                (_, Some(r)) => {
+                    rest.push(r.as_os_str());
+                    rest.extend(rel_comps.map(Component::as_os_str));
+                    break;
+                }
+                (_, None) => break,
+            }
+        }
+        (shared, rest)
+    } else {
+        let start = if base.as_os_str().is_empty() {
+            PathBuf::from(".")
+        } else {
+            base.to_path_buf()
+        };
+        (start, rel.to_path_buf())
+    };
+    for comp in tail.components() {
+        match comp {
+            Component::CurDir => {
+                if !cur.is_dir() {
+                    return false;
+                }
+            }
+            Component::ParentDir => {
+                if !cur.is_dir() {
+                    return false;
+                }
+                cur.push("..");
+            }
+            Component::Normal(name) => {
+                if !dir_has_exact_entry(&cur, name) {
+                    return false;
+                }
+                cur.push(name);
+            }
+            Component::RootDir | Component::Prefix(_) => {
+                cur.push(comp.as_os_str());
+            }
         }
     }
     true
 }
 
-fn is_exact_dir(path: &Path) -> bool {
-    path.is_dir() && exact_spelling(path)
+/// An existing path can still need case repair when staging on a case-folding volume.
+/// Compare the spelling of each component below `base` so staged scripts work on Linux too.
+fn exact_spelling_under(base: &Path, rel: &Path) -> bool {
+    if !cfg!(target_os = "macos") {
+        return true;
+    }
+    exact_spelling_components(base, rel)
+}
+
+fn is_exact_dir_under(base: &Path, rel: &Path) -> bool {
+    let candidate = if rel.is_absolute() {
+        rel.to_path_buf()
+    } else {
+        base.join(rel)
+    };
+    candidate.is_dir() && exact_spelling_under(base, rel)
 }
 
 /// Resolve a multi-segment relative directory path case-insensitively starting at `base`,
@@ -3500,7 +3566,7 @@ fn resolve_dir_case_insensitive(base: &Path, stage_dir: &Path, rel: &str) -> Opt
             continue;
         }
         let exact = cur.join(s);
-        if is_exact_dir(&exact)
+        if is_exact_dir_under(&cur, Path::new(s))
             && !std::fs::symlink_metadata(&exact)
                 .map(|m| m.file_type().is_symlink())
                 .unwrap_or(true)
@@ -3575,7 +3641,7 @@ fn resolve_file_case_insensitive(
             continue;
         }
         let exact = cur.join(s);
-        if is_exact_dir(&exact)
+        if is_exact_dir_under(&cur, Path::new(s))
             && !std::fs::symlink_metadata(&exact)
                 .map(|m| m.file_type().is_symlink())
                 .unwrap_or(true)
@@ -3620,7 +3686,7 @@ fn resolve_file_case_insensitive(
     for cand in &candidates {
         let exact = cur.join(cand);
         if exact.is_file()
-            && exact_spelling(&exact)
+            && exact_spelling_under(&cur, Path::new(cand))
             && !std::fs::symlink_metadata(&exact)
                 .map(|m| m.file_type().is_symlink())
                 .unwrap_or(true)
@@ -3708,9 +3774,9 @@ fn bind_hardcoded_dir_target_for_profile(
         if profile == StageProfile::V3 && segments.len() >= 3 {
             let s0 = segments[segments.len() - 3];
             let s1 = segments[segments.len() - 2];
-            let three_seg = project_root.join(s0).join(s1).join(last);
-            if is_exact_dir(&three_seg) {
-                return three_seg;
+            let three_rel = Path::new(s0).join(s1).join(last);
+            if is_exact_dir_under(project_root, &three_rel) {
+                return project_root.join(three_rel);
             }
             if let Some(ci) =
                 resolve_dir_case_insensitive(project_root, stage_dir, &format!("{s0}/{s1}/{last}"))
@@ -3721,9 +3787,9 @@ fn bind_hardcoded_dir_target_for_profile(
         // Check direct 2-segment match (exact or case-insensitive, e.g. `Data/Clean` -> `data/clean`).
         if segments.len() >= 2 {
             let prev = segments[segments.len() - 2];
-            let two_seg = project_root.join(prev).join(last);
-            if is_exact_dir(&two_seg) {
-                return two_seg;
+            let two_rel = Path::new(prev).join(last);
+            if is_exact_dir_under(project_root, &two_rel) {
+                return project_root.join(two_rel);
             }
             if let Some(ci) =
                 resolve_dir_case_insensitive(project_root, stage_dir, &format!("{prev}/{last}"))
@@ -3736,7 +3802,7 @@ fn bind_hardcoded_dir_target_for_profile(
             }
         }
         let direct = project_root.join(last);
-        if is_exact_dir(&direct) {
+        if is_exact_dir_under(project_root, Path::new(last)) {
             return direct;
         }
         if let Some(ci) = resolve_dir_case_insensitive(project_root, stage_dir, last) {
@@ -4576,7 +4642,7 @@ fn resolve_known_cd_dir(cwd: &Path, stage_dir: &Path, raw: &str) -> Option<PathB
             continue;
         }
         let next = cur.join(s);
-        if is_exact_dir(&next)
+        if is_exact_dir_under(&cur, Path::new(s))
             && !std::fs::symlink_metadata(&next)
                 .map(|m| m.file_type().is_symlink())
                 .unwrap_or(true)
@@ -4992,7 +5058,7 @@ fn find_macro_or_cd_span_edit(
                 let suffix = suffix_raw.trim().trim_matches('/');
                 if !suffix.is_empty()
                     && !has_stata_macro_ref(suffix)
-                    && !is_exact_dir(&project_root.join(suffix))
+                    && !is_exact_dir_under(project_root, Path::new(suffix))
                 {
                     let segs: Vec<&str> = suffix
                         .split('/')
@@ -5127,8 +5193,8 @@ fn find_macro_or_cd_span_edit(
             && !trimmed_rel.starts_with('/')
             && trimmed_rel != "."
             && trimmed_rel != ".."
-            && !is_exact_dir(&file_dir.join(trimmed_rel))
-            && !is_exact_dir(&project_root.join(trimmed_rel))
+            && !is_exact_dir_under(file_dir, Path::new(trimmed_rel))
+            && !is_exact_dir_under(project_root, Path::new(trimmed_rel))
         {
             let segs = rel_segs;
             let recovered = resolve_dir_case_insensitive(file_dir, stage_dir, trimmed_rel)
@@ -5251,7 +5317,7 @@ fn find_macro_or_cd_span_edit(
                     && !trimmed_rel.starts_with('/')
                     && trimmed_rel != "."
                     && trimmed_rel != ".."
-                    && !is_exact_dir(&cwd.join(trimmed_rel))
+                    && !is_exact_dir_under(cwd, Path::new(trimmed_rel))
                     && let Some(found) = resolve_dir_case_insensitive(cwd, stage_dir, trimmed_rel)
                 {
                     transforms.push(MechanicalTransform::BindRootPath {
@@ -5501,14 +5567,15 @@ fn path_exists_in_dir(raw: &str, base: &Path, default_ext: Option<&str>) -> Opti
     } else {
         base.join(p)
     };
-    if candidate.is_file() && exact_spelling(&candidate) {
+    if candidate.is_file() && exact_spelling_under(base, p) {
         return Some(candidate);
     }
     if let Some(ext) = default_ext
         && !normalized.to_ascii_lowercase().ends_with(ext)
     {
+        let with_ext_raw = format!("{normalized}{ext}");
         let with_ext = PathBuf::from(format!("{}{ext}", candidate.display()));
-        if with_ext.is_file() && exact_spelling(&with_ext) {
+        if with_ext.is_file() && exact_spelling_under(base, Path::new(&with_ext_raw)) {
             return Some(with_ext);
         }
     }
@@ -13040,5 +13107,94 @@ mod tests {
         let (proc_rc, timed_out, _) = run_with_timeout(cmd, Duration::from_secs(30));
         assert!(!timed_out);
         assert_eq!(proc_rc, 143, "SIGTERM (15) must surface as 128 + 15 = 143");
+    }
+
+    #[test]
+    fn exact_spelling_components_scopes_to_base_and_handles_parent_dirs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let stage = tmp.path().join("Alice/stage");
+        let code = stage.join("code");
+        std::fs::create_dir_all(stage.join("data/sub")).unwrap();
+        std::fs::create_dir_all(&code).unwrap();
+        std::fs::write(stage.join("data/panel.dta"), b"x").unwrap();
+        std::fs::write(stage.join("data/\u{00e6}.dta"), b"x").unwrap();
+
+        // Exact paths below `stage`, including `..` and `.`, match verbatim.
+        assert!(exact_spelling_components(&stage, Path::new("data")));
+        assert!(exact_spelling_components(&stage, Path::new("data/sub/..")));
+        assert!(exact_spelling_components(
+            &stage,
+            Path::new("data/sub/../panel.dta")
+        ));
+        assert!(exact_spelling_components(
+            &code,
+            Path::new("../data/panel.dta")
+        ));
+        assert!(exact_spelling_components(
+            &stage,
+            Path::new("data/\u{00e6}.dta")
+        ));
+        assert!(exact_spelling_components(
+            &stage,
+            &stage.join("data/sub/../panel.dta")
+        ));
+
+        // Wrong-cased components (with or without `..`, ASCII or non-ASCII) fail.
+        assert!(!exact_spelling_components(&stage, Path::new("Data")));
+        assert!(!exact_spelling_components(&stage, Path::new("Data/sub/..")));
+        assert!(!exact_spelling_components(
+            &stage,
+            Path::new("Data/sub/../panel.dta")
+        ));
+        assert!(!exact_spelling_components(
+            &stage,
+            Path::new("data/Sub/../panel.dta")
+        ));
+        assert!(!exact_spelling_components(
+            &stage,
+            Path::new("data/sub/../PANEL.dta")
+        ));
+        assert!(!exact_spelling_components(
+            &code,
+            Path::new("../Data/panel.dta")
+        ));
+        assert!(!exact_spelling_components(
+            &stage,
+            Path::new("data/\u{00c6}.dta")
+        ));
+        assert!(!exact_spelling_components(
+            &stage,
+            Path::new("data/panel.dta/../panel.dta")
+        ));
+
+        // Ancestors above `stage` (e.g. a symlinked or case-variant parent) are not checked.
+        #[cfg(unix)]
+        {
+            let link = tmp.path().join("alias_root");
+            std::os::unix::fs::symlink(tmp.path().join("Alice"), &link).unwrap();
+            let sym_stage = link.join("stage");
+            assert!(exact_spelling_components(
+                &sym_stage,
+                Path::new("data/sub/../panel.dta")
+            ));
+            assert!(!exact_spelling_components(
+                &sym_stage,
+                Path::new("Data/sub/../panel.dta")
+            ));
+        }
+        let alias_stage = tmp.path().join("alice/stage");
+        if alias_stage.is_dir() {
+            assert!(exact_spelling_under(&alias_stage, Path::new("data")));
+            assert!(is_exact_dir_under(&alias_stage, Path::new("data")));
+            assert!(resolve_known_cd_dir(&alias_stage, &alias_stage, "data").is_some());
+            assert!(
+                path_exists_in_dir("panel.dta", &alias_stage.join("data"), Some(".dta")).is_some()
+            );
+        }
+
+        // Wrong-cased `..` paths are rejected so Crater repairs them on both Linux and macOS.
+        assert!(!is_exact_dir_under(&stage, Path::new("Data/sub/..")));
+        assert!(path_exists_in_dir("Data/sub/../panel.dta", &stage, Some(".dta")).is_none());
+        assert!(path_exists_in_dir("data/sub/../panel.dta", &stage, Some(".dta")).is_some());
     }
 }

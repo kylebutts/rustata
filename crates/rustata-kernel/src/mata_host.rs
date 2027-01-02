@@ -6425,10 +6425,13 @@ fn find_file_on_path(session: &StataSession, name: &str, path: Option<&str>) -> 
                     }
                     continue;
                 }
+                let normalized_name = name.replace('\\', "/");
+                let direct_rel = normalized_name.trim_start_matches('/');
+                let nested_rel = mata_pathjoin(subdir, name);
                 let direct = mata_pathjoin(&dir, name);
                 let nested = mata_pathjoin(&mata_pathjoin(&dir, subdir), name);
-                for candidate in [direct, nested] {
-                    if is_findable_file(session, &candidate) {
+                for (rel, candidate) in [(direct_rel, direct), (nested_rel.as_str(), nested)] {
+                    if is_findable_file(session, &dir, rel, &candidate) {
                         return Some(candidate);
                     }
                 }
@@ -6438,7 +6441,64 @@ fn find_file_on_path(session: &StataSession, name: &str, path: Option<&str>) -> 
     None
 }
 
-fn is_findable_file(session: &StataSession, candidate: &str) -> bool {
+fn decode_relative_path(raw: &str) -> PathBuf {
+    match text_to_bytes(raw) {
+        Cow::Borrowed(_) => PathBuf::from(raw),
+        Cow::Owned(bytes) => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::ffi::OsStrExt as _;
+                PathBuf::from(std::ffi::OsStr::from_bytes(&bytes))
+            }
+            #[cfg(not(unix))]
+            {
+                PathBuf::from(String::from_utf8_lossy(&bytes).into_owned())
+            }
+        }
+    }
+}
+
+/// Verify that every component of `rel` below `base` matches an on-disk directory entry
+/// verbatim without dereferencing the leaf symlink or inspecting ancestors above `base`.
+fn has_exact_relative_spelling(base: &Path, rel: &Path) -> bool {
+    use std::path::Component;
+    let mut cur = if base.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        base.to_path_buf()
+    };
+    for comp in rel.components() {
+        match comp {
+            Component::CurDir => {
+                if !cur.is_dir() {
+                    return false;
+                }
+            }
+            Component::ParentDir => {
+                if !cur.is_dir() {
+                    return false;
+                }
+                cur.push("..");
+            }
+            Component::Normal(name) => {
+                let Ok(entries) = std::fs::read_dir(&cur) else {
+                    return false;
+                };
+                if !entries
+                    .filter_map(Result::ok)
+                    .any(|entry| entry.file_name() == name)
+                {
+                    return false;
+                }
+                cur.push(name);
+            }
+            Component::RootDir | Component::Prefix(_) => return false,
+        }
+    }
+    true
+}
+
+fn is_findable_file(session: &StataSession, dir: &str, rel: &str, candidate: &str) -> bool {
     let Ok(path) = session.authorize_path(&session.lexical_path(candidate), PathAccess::Read)
     else {
         return false;
@@ -6449,15 +6509,14 @@ fn is_findable_file(session: &StataSession, candidate: &str) -> bool {
     if !std::fs::metadata(&path).is_ok_and(|meta| meta.is_file()) {
         return false;
     }
-    let real = std::fs::canonicalize(&path).unwrap_or(path);
-    // A case-folding volume can return a different file name for the lookup.
-    #[cfg(target_os = "macos")]
-    if let (Some(actual), Some(requested)) = (real.file_name(), Path::new(candidate).file_name())
-        && actual != requested
-        && actual.eq_ignore_ascii_case(requested)
+    // On a case-folding volume check the requested directory-entry names below `dir`
+    // without dereferencing a leaf symlink (which may point to a differently cased target).
+    if cfg!(target_os = "macos")
+        && !has_exact_relative_spelling(&session.lexical_path(dir), &decode_relative_path(rel))
     {
         return false;
     }
+    let real = std::fs::canonicalize(&path).unwrap_or(path);
     !real.parent().is_some_and(is_stata_installation_dir)
 }
 
@@ -9086,5 +9145,75 @@ end
             session.scalar("still_there"),
             Some(&StataScalar::Float(1.0))
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn findfile_checks_entry_spelling_without_dereferencing_symlinks() {
+        let root = tempfile::tempdir().unwrap();
+        let src = root.path().join("src");
+        let work = root.path().join("work");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(work.join("sub")).unwrap();
+        std::fs::create_dir_all(work.join("F")).unwrap();
+
+        std::fs::write(src.join("FOO.ado"), "program define foo\nend\n").unwrap();
+        std::fs::write(src.join("bar.ado"), "program define bar\nend\n").unwrap();
+        std::fs::write(work.join("sub/nested.ado"), "* nested\n").unwrap();
+        std::fs::write(work.join("F/fupper.ado"), "* wrong letter dir case\n").unwrap();
+
+        // Exact-case symlink to differently cased target, and symlink to unrelated target name.
+        std::os::unix::fs::symlink(src.join("FOO.ado"), work.join("foo.ado")).unwrap();
+        std::os::unix::fs::symlink(src.join("bar.ado"), work.join("alias.ado")).unwrap();
+
+        // Direct spelling helper checks (exercised on both Linux and macOS).
+        assert!(has_exact_relative_spelling(&work, Path::new("foo.ado")));
+        assert!(!has_exact_relative_spelling(&work, Path::new("FOO.ado")));
+        assert!(!has_exact_relative_spelling(&work, Path::new("ALIAS.ado")));
+        assert!(has_exact_relative_spelling(
+            &work,
+            Path::new("sub/nested.ado")
+        ));
+        assert!(!has_exact_relative_spelling(
+            &work,
+            Path::new("Sub/nested.ado")
+        ));
+        assert!(!has_exact_relative_spelling(
+            &work,
+            Path::new("f/fupper.ado")
+        ));
+
+        let mut session = StataSession::new(&work);
+        assert_eq!(
+            find_file_on_path(&session, "foo.ado", None).as_deref(),
+            Some("./foo.ado")
+        );
+        assert_eq!(find_file_on_path(&session, "FOO.ado", None), None);
+        assert_eq!(
+            find_file_on_path(&session, "alias.ado", None).as_deref(),
+            Some("./alias.ado")
+        );
+        assert_eq!(find_file_on_path(&session, "ALIAS.ado", None), None);
+        assert_eq!(
+            find_file_on_path(&session, "sub/nested.ado", None).as_deref(),
+            Some("./sub/nested.ado")
+        );
+        assert_eq!(find_file_on_path(&session, "Sub/nested.ado", None), None);
+        assert_eq!(find_file_on_path(&session, "fupper.ado", None), None);
+
+        // Inside a confined workspace, an exact-case in-root symlink to a differently cased
+        // target still resolves by its link name.
+        let in_root_src = work.join("inner_src");
+        std::fs::create_dir_all(&in_root_src).unwrap();
+        std::fs::write(in_root_src.join("INROOT.ado"), "* in root\n").unwrap();
+        std::os::unix::fs::symlink(in_root_src.join("INROOT.ado"), work.join("inroot.ado"))
+            .unwrap();
+        let policy = crate::session::WorkspaceRootPolicy::confined(&work).unwrap();
+        session.set_workspace_policy(policy);
+        assert_eq!(
+            find_file_on_path(&session, "inroot.ado", None).as_deref(),
+            Some("./inroot.ado")
+        );
+        assert_eq!(find_file_on_path(&session, "INROOT.ado", None), None);
     }
 }
